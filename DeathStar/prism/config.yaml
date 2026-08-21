@@ -109,3 +109,33 @@ output_zcta:
   zcta_panel_csv:      "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_weather.csv"
   zcta_panel_parquet:  "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_weather.parquet"
   zcta_meta_csv:       "Z:/ek559/DeathStar/clean_data/zcta_meta.csv"
+
+# ============================================================
+# Health-visit counts (PLAN_zcta_health_visits.md) — additive
+# pipeline, does not touch any key above.
+# ============================================================
+
+health:
+  raw_dir: "Z:/ek559/DeathStar/raw_data/DeathStar health data"
+  date_col:     "Bill Selection Date"
+  bill_id_col:  "Bill ID"
+  zip_home_col: "Employee Mailing Postal Code"
+  zip_fac_col:  "Facility Postal Code"
+  chunksize: 1000000
+  # Processed in (dataset, priority) order; on a Bill ID collision the
+  # earlier (newer-pull) entry wins — see plan §3.4.
+  files:
+    - {dataset: inst, priority: 1, name: "Institutional_Medical_Billing_Services_(SV2)_Header_Information_20260317.csv"}
+    - {dataset: inst, priority: 2, name: "Institutional_Medical_Billing_Services_(SV2)_Header_Information_-_Historical_20260317.csv"}
+    - {dataset: prof, priority: 1, name: "Professional_Medical_Billing_Services_(SV1)_Header_Information_20260616.csv"}
+    - {dataset: prof, priority: 2, name: "Professional_Medical_Billing_Services_(SV1)_Header_Information_20260317.csv"}
+    - {dataset: prof, priority: 3, name: "Professional_Medical_Billing_Services_(SV1)_Header_Information_-_Historical_20260317.csv"}
+
+output_health:
+  health_dir:      "Z:/ek559/DeathStar/intermediate_data/health_visits"
+  counts_parquet:  "Z:/ek559/DeathStar/intermediate_data/health_visits/visit_counts_long.parquet"
+  source_profile:  "Z:/ek559/DeathStar/intermediate_data/health_visits/source_profile.csv"
+  diagnostics_csv: "Z:/ek559/DeathStar/intermediate_data/health_visits/diagnostics.csv"
+  unmatched_csv:   "Z:/ek559/DeathStar/intermediate_data/health_visits/unmatched_zips.csv"
+  panel_parquet:   "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel.parquet"
+  panel_csv:       "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel.csv"
