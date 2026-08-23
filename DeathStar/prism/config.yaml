@@ -139,3 +139,15 @@ output_health:
   unmatched_csv:   "Z:/ek559/DeathStar/intermediate_data/health_visits/unmatched_zips.csv"
   panel_parquet:   "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel.parquet"
   panel_csv:       "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel.csv"
+
+# ============================================================
+# CZ x day health-visit panel (PLAN_cz_health_visits.md) —
+# additive, reuses the Step-15 counts and the CZ weather panel.
+# ============================================================
+
+output_cz_health:
+  zip5_to_cz_csv:      "Z:/ek559/DeathStar/intermediate_data/health_visits/zip5_to_cz.csv"
+  cz_unmatched_csv:    "Z:/ek559/DeathStar/intermediate_data/health_visits/cz_unmatched_zips.csv"
+  reconciliation_csv:  "Z:/ek559/DeathStar/intermediate_data/health_visits/cz_vs_zcta_reconciliation.csv"
+  cz_panel_parquet:    "Z:/ek559/DeathStar/clean_data/tx_cz_daily_panel.parquet"
+  cz_panel_csv:        "Z:/ek559/DeathStar/clean_data/tx_cz_daily_panel.csv"
