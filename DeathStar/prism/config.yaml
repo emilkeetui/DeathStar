@@ -151,3 +151,28 @@ output_cz_health:
   reconciliation_csv:  "Z:/ek559/DeathStar/intermediate_data/health_visits/cz_vs_zcta_reconciliation.csv"
   cz_panel_parquet:    "Z:/ek559/DeathStar/clean_data/tx_cz_daily_panel.parquet"
   cz_panel_csv:        "Z:/ek559/DeathStar/clean_data/tx_cz_daily_panel.csv"
+
+# ============================================================
+# Header-vs-detail comparison (PLAN_header_vs_detail.md) —
+# diagnostic only; writes nothing any other step reads.
+# ============================================================
+
+health_compare:
+  header_file: "Professional_Medical_Billing_Services_(SV1)_Header_Information_-_Historical_20260317.csv"
+  detail_file: "Professional_Medical_Billing_Services_(SV1)_Detail_Information_-_Historical_jan2018-jun2018.csv"
+  window_start: "2018-01-01"
+  window_end:   "2018-06-30"
+  chunksize: 500000
+
+output_health_compare:
+  compare_dir:    "Z:/ek559/DeathStar/intermediate_data/health_compare"
+  profile_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_profile.csv"
+  bills_parquet:  "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_bills_detail.parquet"
+  header_parquet: "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_header_2018h1.parquet"
+  daily_csv:      "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_daily_counts.csv"
+  linkage_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_linkage.csv"
+  geo_matrix_csv: "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_geo_matrix.csv"
+  pos_geo_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_pos_geo.csv"
+  svc_lag_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_service_date_lag.csv"
+  orphans_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_orphans_sample.csv"
+  report_md:      "Z:/ek559/DeathStar/output/health_header_vs_detail_report.md"
