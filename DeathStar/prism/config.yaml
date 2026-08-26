@@ -176,3 +176,27 @@ output_health_compare:
   svc_lag_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_service_date_lag.csv"
   orphans_csv:    "Z:/ek559/DeathStar/intermediate_data/health_compare/hd_orphans_sample.csv"
   report_md:      "Z:/ek559/DeathStar/output/health_header_vs_detail_report.md"
+
+# ============================================================
+# ZCTA x day precipitation (PLAN_zcta_ppt.md) — additive.
+# Deliberately NOT folded into prism800.variables: steps 12-14
+# read that key and would rebuild tx_zcta_daily_weather.* (plan §2.1).
+# ============================================================
+
+prism800_ppt:
+  base_url:   "https://services.nacse.org/prism/data/get/us/800m"
+  clip_dir:   "Z:/ek559/DeathStar/prism_raw_800m_tx"   # same store, ppt/ subfolder
+  variables:  [ppt]
+  start_date: "2010-01-01"
+  end_date:   "2026-03-17"
+  tx_bbox:    [-106.75, 25.75, -93.4, 36.6]
+  request_sleep_sec: 2
+  min_zip_mb: 4          # plan §1.3 — dry CONUS days are ~8 MB, not ~40 MB
+
+output_zcta_ppt:
+  extracted_ppt_dir:  "Z:/ek559/DeathStar/intermediate_data/extracted_zcta_ppt"
+  ppt_panel_parquet:  "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_ppt.parquet"
+  ppt_panel_csv:      "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_ppt.csv"
+  merged_parquet:     "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel_ppt.parquet"
+  merged_csv:         "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel_ppt.csv"
+  rollup_check_csv:   "Z:/ek559/DeathStar/intermediate_data/extracted_zcta_ppt/ppt_cz_rollup_check.csv"
