@@ -200,3 +200,46 @@ output_zcta_ppt:
   merged_parquet:     "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel_ppt.parquet"
   merged_csv:         "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_panel_ppt.csv"
   rollup_check_csv:   "Z:/ek559/DeathStar/intermediate_data/extracted_zcta_ppt/ppt_cz_rollup_check.csv"
+
+# ============================================================
+# City treatment geography (PLAN_city_treatment_geography.md) — additive.
+# Time-varying TIGER/Line Place boundaries for the three ordinance
+# cities, plus CZ and ZCTA crosswalks by areal intersection.
+# ============================================================
+
+cities:
+  # TIGER/Line Place, state 48. 2010 uses a different path+suffix (plan §1.1).
+  url_template:      "https://www2.census.gov/geo/tiger/TIGER{year}/PLACE/tl_{year}_48_place.zip"
+  url_template_2010: "https://www2.census.gov/geo/tiger/TIGER2010/PLACE/2010/tl_2010_48_place10.zip"
+  start_year: 2010
+  end_year:   2025          # TIGER2026 not published as of 2026-08-28 (plan §1.1)
+  carry_forward_to: 2026    # 2026 rows reuse the 2025 boundary, flagged
+  area_crs: "EPSG:3083"     # Texas Centric Albers Equal Area (plan §1.4)
+
+  targets:
+    - {geoid: "4805000", city: "Austin"}
+    - {geoid: "4819000", city: "Dallas"}
+    - {geoid: "4865000", city: "San Antonio"}
+
+  # Inclusion rule: intersection area strictly greater than this, in m^2.
+  # 0.0 is the user-specified rule (plan §6.4). Raising it is a deliberate
+  # analytic choice, not a bug fix — the shares are stored either way (§4).
+  min_intersection_m2: 0.0
+
+  shp_dir:   "Z:/ek559/DeathStar/intermediate_data/city_shapefiles"
+  cache_dir: "Z:/ek559/DeathStar/intermediate_data/city_shapefiles/_raw_place"
+
+output_cities:
+  city_boundaries_gpkg: "Z:/ek559/DeathStar/intermediate_data/city_shapefiles/tx_city_boundaries.gpkg"
+  city_meta_csv:        "Z:/ek559/DeathStar/clean_data/city_meta.csv"
+  city_cz_xwalk_csv:    "Z:/ek559/DeathStar/clean_data/city_cz_xwalk.csv"
+  city_zcta_xwalk_csv:  "Z:/ek559/DeathStar/clean_data/city_zcta_xwalk.csv"
+  overlap_report_csv:   "Z:/ek559/DeathStar/intermediate_data/city_shapefiles/overlap_diagnostics.csv"
+
+  # Step 33 — geography-only city-membership indicators, joinable onto the
+  # weather+health panels by (zcta5, date) / (cz_id, date). NOT a treatment
+  # indicator (no ordinance dates applied) — see step 33 header.
+  city_zcta_indicator_csv:     "Z:/ek559/DeathStar/clean_data/city_zcta_indicator.csv"
+  city_zcta_indicator_parquet: "Z:/ek559/DeathStar/clean_data/city_zcta_indicator.parquet"
+  city_cz_indicator_csv:       "Z:/ek559/DeathStar/clean_data/city_cz_indicator.csv"
+  city_cz_indicator_parquet:   "Z:/ek559/DeathStar/clean_data/city_cz_indicator.parquet"
