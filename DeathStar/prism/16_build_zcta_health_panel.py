@@ -6,6 +6,13 @@ ZCTA x day weather panel, producing the deliverable panel with
 four new visit-count columns. Never modifies or overwrites
 clean_data/tx_zcta_daily_weather.*.
 
+This is the ZCTA mirror of 18_build_cz_health_panel.py, and the
+single place the deliverable tx_zcta_daily_panel.parquet is written.
+Every weather variable — ppt, tmax, tmin, tmean, tdmean, rh_mean,
+vpd_mean — is already present on the step-13 weather panel and is
+carried through here in one pass; there is no separate precipitation
+merge step downstream.
+
 Zero vs missing (plan §4.3): a date inside a dataset's coverage
 interval (union of that dataset's file date ranges, derived here
 from source_profile.csv) with no bills recorded is a true zero;
@@ -19,7 +26,7 @@ Inputs:  clean_data/tx_zcta_daily_weather.parquet
 Outputs: clean_data/tx_zcta_daily_panel.parquet
          clean_data/tx_zcta_daily_panel.csv (only with --csv)
          intermediate_data/health_visits/unmatched_zips.csv
-Author: EK  Date: 2026-08-20
+Author: EK  Date: 2026-08-20  (ppt folded in 2026-08-28)
 ===========================================================
 """
 

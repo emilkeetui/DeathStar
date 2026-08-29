@@ -7,6 +7,11 @@ per-day extraction, since exact_extract's per-call cost is
 dominated by rasterizing the 1,989 polygons, paid once per call
 regardless of band count).
 
+The statistic is `mean` for every variable, ppt included (plan §4.1
+of the folded-in precipitation pass): ppt is a per-unit-area depth
+(mm), so it area-averages exactly like temperature. Summing it would
+produce a quantity that scales with ZCTA size, not a rainfall depth.
+
 For each era x variable x (year, month) within that era's date
 range: stack that month's clipped TX GeoTIFFs into one in-memory
 multi-band raster, run exact_extract once, reshape long. Dates
@@ -20,7 +25,7 @@ already exists (plan §5.1).
 Inputs:  prism_raw_800m_tx/{var}/{year}/prism_{var}_tx_30s_{YYYYMMDD}.tif
          intermediate_data/zcta_shapefiles/tx_{era}.gpkg
 Outputs: intermediate_data/extracted_zcta/{var}_{era}_{YYYYMM}.csv
-Author: EK  Date: 2026-08-12
+Author: EK  Date: 2026-08-12  (ppt folded in 2026-08-28)
 ===========================================================
 """
 

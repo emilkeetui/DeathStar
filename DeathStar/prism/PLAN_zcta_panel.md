@@ -1,6 +1,24 @@
 # PLAN — Texas ZCTA × Day Weather Panel (PRISM 800m, 2010–2026)
 
-**Status:** Ready to implement. Written for execution by a Sonnet model.
+**Status:** Implemented. **Amended 2026-08-28** — `ppt` was originally built by a
+separate bolt-on chain (`PLAN_zcta_ppt.md`, scripts 21-25) and has since been
+folded back into this pipeline. Read the following throughout this document:
+
+- `prism800.variables` is **five** variables — `[ppt, tmax, tmin, tmean, tdmean]`,
+  in that order — not the four shown in §4 and §6. Steps 10/12/13/14 sweep all
+  five together; there is no separate precipitation pass.
+- The undersized-download floor in §3.2 is now per variable
+  (`prism800.min_zip_mb`: 30 MB default, **4 MB for ppt**). A dry CONUS ppt day
+  is ~8 MB and can fall under 1 MB, so the 30 MB temperature floor would reject
+  every dry day as "undersized" — see `PLAN_zcta_ppt.md` §1.3.
+- §6.5's `REASONABLE_RANGES` gains `ppt: (-0.1, 800)` mm/day. Precipitation zero
+  is data, never missing — nothing fillna(0)s it.
+- Step 14 additionally rolls ZCTA `ppt` up to CZ-day against the independent 4km
+  CZ panel, and spot-checks Hurricane Harvey (77002, 2017-08-25..30).
+- The deliverable weather+health panel is `clean_data/tx_zcta_daily_panel.parquet`,
+  written once by step 16 with every weather variable already attached.
+
+**Original status:** Ready to implement. Written for execution by a Sonnet model.
 **Author:** EK  **Date:** 2026-08-12
 **Scope:** Build `clean_data/tx_zcta_daily_weather.{csv,parquet}` — a
 ZIP-code-tabulation-area × day weather panel for Texas, 2010-01-01 →

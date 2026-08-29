@@ -1,6 +1,17 @@
 # PLAN — Texas ZCTA × Day Precipitation Panel (PRISM 800m, 2010–2026)
 
-**Status:** Ready to implement. Written for execution by a Sonnet model.
+**Status: SUPERSEDED (2026-08-28).** This plan's bolt-on design — a separate
+download/extract/build/merge chain (scripts 21-25) writing
+`tx_zcta_daily_panel_ppt.parquet` — has been folded into the main ZCTA
+pipeline. `ppt` is now one of `prism800.variables`, so steps 10/12/13/14
+handle it in the same sweep as temperature and step 16 writes a single
+deliverable, `tx_zcta_daily_panel.parquet`. Scripts 21-25 and
+`run_zcta_ppt_pipeline.sh` are deleted. Keep this document for the
+verified-against-PRISM facts in §1 — especially §1.3, the per-variable
+zip-size floor, which survives as `prism800.min_zip_mb` — but read
+`PLAN_zcta_panel.md` and the scripts themselves for the current design.
+
+**Original status:** Ready to implement. Written for execution by a Sonnet model.
 **Author:** EK  **Date:** 2026-08-24
 **Scope:** Download PRISM **800m daily `ppt`** for Texas, build a standalone
 `zcta5 × date × ppt` panel, and merge that one column onto the existing
