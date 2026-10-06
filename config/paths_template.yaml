@@ -19,6 +19,10 @@ intermediate_dir: "C:/Users/YOUR_NETID/Box/Death star/Data/Intermediate"
 clean_dir:        "C:/Users/YOUR_NETID/Box/Death star/Data/Clean"
 
 # --- Optional ------------------------------------------------
+# The shared "Death star" folder in Box Drive. Only needed by whoever
+# pushes data to Box with DeathStar/utils/sync_to_box.ps1.
+# box_dir: "C:/Users/YOUR_NETID/Box/Death star"
+
 # Raw PRISM rasters. Only needed to re-run PRISM download/extraction
 # (steps 00-03, 10-12). Leave commented out otherwise.
 # prism_raw_dir: "D:/prism_raw"
