@@ -63,8 +63,10 @@ from rasterio.windows import from_bounds
 import yaml
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 BASE_URL   = cfg["prism800"]["base_url"]
 CLIP_DIR   = Path(cfg["prism800"]["clip_dir"])

@@ -52,8 +52,10 @@ import numpy as np
 import pandas as pd
 import yaml
 
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 HC = cfg["health_compare"]
 OUT = cfg["output_health_compare"]
@@ -78,7 +80,7 @@ POS_GEO_CSV = Path(OUT["pos_geo_csv"])
 SVC_LAG_CSV = Path(OUT["svc_lag_csv"])
 ORPHANS_CSV = Path(OUT["orphans_csv"])
 REPORT_MD = Path(OUT["report_md"])
-FIG_PNG = Path("Z:/ek559/DeathStar/output/figures/hd_daily_series.png")
+FIG_PNG = REPORT_MD.parent / "figures" / "hd_daily_series.png"
 
 ZCTA_META_CSV = Path(cfg["output_zcta"]["zcta_meta_csv"])
 ZIP5_TO_CZ_CSV = Path(cfg["output_cz_health"]["zip5_to_cz_csv"])

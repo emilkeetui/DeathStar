@@ -28,10 +28,13 @@ import pandas as pd
 import geopandas as gpd
 from pathlib import Path
 import yaml
+import sys
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 ERAS         = cfg["zcta"]["eras"]
 SHP_DIR      = Path(cfg["zcta"]["shp_dir"])

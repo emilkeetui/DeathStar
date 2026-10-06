@@ -12,6 +12,12 @@
 
 # install.packages(c('readxl', 'dplyr', 'arrow', 'tidyr', 'purrr', 'stringr', 'readr'))
 
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
+
 library(readr)
 library(readxl)
 library(dplyr)
@@ -22,10 +28,10 @@ library(stringr)
 
 # ── 1. Geographic crosswalks ──────────────────────────────────────────────────
 
-cnty2cz <- read.csv("C:/Users/emilk/deathstar/raw_data/admin boundaries/commuting-zones-2020.csv",
+cnty2cz <- read.csv(file.path(paths$raw_dir, "commuting-zones-2020.csv"),
                     colClasses = c(FIPStxt = "character"))
 
-zip2cnty <- read_excel("C:/Users/emilk/deathstar/raw_data/admin boundaries/ZIP_COUNTY_032020.xlsx") %>%
+zip2cnty <- read_excel(file.path(paths$raw_dir, "admin_boundaries/ZIP_COUNTY_032020.xlsx")) %>%
   rename(FIPStxt = COUNTY) %>%
   group_by(ZIP) %>%
   slice_max(RES_RATIO, n = 1, with_ties = FALSE) %>%
@@ -48,7 +54,7 @@ keep_cols <- c("Bill.Selection.Date", "Bill.ID",
                "Fifth.ICD.9CM.or.ICD.10CM.Diagnosis.Code",
                "Facility.Postal.Code")
 
-data_dir <- "C:/Users/emilk/deathstar/raw_data/DeathStar health data/DeathStar health data"
+data_dir <- file.path(paths$raw_dir, "DeathStar health data")
 
 sv2 <- bind_rows(
   read_csv(file.path(data_dir, "Institutional_Medical_Billing_Services_(SV2)_Header_Information_-_Historical_20260317.csv"), show_col_types = FALSE, name_repair = ~ make.names(., unique = TRUE))[, keep_cols],
@@ -79,7 +85,7 @@ claims <- claims %>%
   filter(!is.na(age), age >= 14, age <= 95) %>%
   mutate(Employee.Gender.Code = if_else(Employee.Gender.Code == "", "U", Employee.Gender.Code))
 
-write_parquet(claims, "C:/Users/emilk/deathstar/processed_data/intermediate/claimsclean.parquet")
+write_parquet(claims, file.path(paths$intermediate_dir, "claimsclean.parquet"))
 
 # ── 5. Aggregate to CZ2020 x date panel ──────────────────────────────────────
 
@@ -111,7 +117,7 @@ panel <- expand_grid(CZ2020 = all_cz, Bill.Selection.Date = all_dates) %>%
 # ── 6. Load BLS employment and aggregate to CZ x quarter ─────────────────────
 
 bls_files <- list.files(
-  path       = "C:/Users/emilk/deathstar/raw_data/bls_data",
+  path       = file.path(paths$raw_dir, "bls_data"),
   pattern    = "^allhlcn",
   recursive  = TRUE,
   full.names = TRUE
@@ -163,4 +169,4 @@ panel <- panel %>%
   left_join(bls_cz, by = c("CZ2020", "year", "qtr")) %>%
   mutate(claims_per_100k = if_else(emp_cz > 0, (n_claims / emp_cz) * 100000, NA_real_))
 
-write_parquet(panel, "C:/Users/emilk/deathstar/processed_data/clean/claimsczpanel.parquet")
+write_parquet(panel, file.path(paths$clean_dir, "claimsczpanel.parquet"))

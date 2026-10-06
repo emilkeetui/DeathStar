@@ -30,10 +30,13 @@ import pandas as pd
 import geopandas as gpd
 from pathlib import Path
 import yaml
+import sys
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 COUNTY_PANEL = Path(cfg["output"]["county_panel_parquet"])
 COUNTY_META  = Path(cfg["output"]["county_meta_csv"])

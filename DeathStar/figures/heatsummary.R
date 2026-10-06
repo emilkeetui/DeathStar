@@ -11,6 +11,12 @@
 
 # install.packages(c('arrow', 'dplyr', 'readr', 'stringr', 'tidyr', 'tinytable'))
 
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
+
 library(arrow)
 library(dplyr)
 library(readr)
@@ -20,13 +26,11 @@ library(tinytable)
 
 # ── 0. Paths ──────────────────────────────────────────────────────────────────
 
-z_root     <- "z:/ek559/DeathStar"
-
-icd9_path  <- file.path(z_root, "raw_data/icd9 and icd10/icd9dx2015.csv")
-icd10_path <- file.path(z_root, "raw_data/icd9 and icd10/FY24-CMS-1785-F-Code-Descriptions/icd10cm_codes_2024.txt")
-cz_path    <- file.path(z_root, "raw_data/commuting-zones-2020.csv")
-claims_in  <- file.path(z_root, "intermediate_data/claimsclean.parquet")
-table_out  <- file.path(z_root, "output/tables/heat_claims_summary.tex")
+icd9_path  <- file.path(paths$raw_dir, "icd9 and icd10/icd9dx2015.csv")
+icd10_path <- file.path(paths$raw_dir, "icd9 and icd10/FY24-CMS-1785-F-Code-Descriptions/icd10cm_codes_2024.txt")
+cz_path    <- file.path(paths$raw_dir, "commuting-zones-2020.csv")
+claims_in  <- file.path(paths$intermediate_dir, "claimsclean.parquet")
+table_out  <- file.path(paths$output_dir, "tables/heat_claims_summary.tex")
 
 # ── 1. Build ICD dictionaries and identify heat-related codes ─────────────────
 

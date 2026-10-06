@@ -28,3 +28,16 @@ DeathStar/prism/logs/
 
 # Python bytecode cache
 __pycache__/
+
+# Per-person data locations (each teammate has their own; template is committed)
+config/paths.yaml
+
+# LaTeX build artifacts (if anyone compiles writing/ locally)
+writing/*.aux
+writing/*.log
+writing/*.out
+writing/*.bbl
+writing/*.blg
+writing/*.synctex.gz
+writing/*.fls
+writing/*.fdb_latexmk

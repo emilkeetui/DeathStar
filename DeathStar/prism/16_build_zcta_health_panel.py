@@ -38,8 +38,10 @@ import numpy as np
 import pandas as pd
 import yaml
 
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 OUT_ZCTA     = cfg["output_zcta"]
 OUT_HEALTH   = cfg["output_health"]

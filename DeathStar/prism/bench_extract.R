@@ -1,11 +1,15 @@
-.libPaths("Z:/ek559/RPackages")
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
 suppressPackageStartupMessages({
   library(terra); library(sf); library(exactextractr)
   library(dplyr); library(lubridate); library(fs); library(glue); library(tidyr)
 })
 
-PRISM_DIR <- "Z:/ek559/DeathStar/prism_raw"
-SHP_PATH  <- "Z:/ek559/DeathStar/data/cz_shapefiles/tx_commuting_zones_2020.gpkg"
+PRISM_DIR <- paths$prism_raw_dir
+SHP_PATH  <- file.path(paths$intermediate_dir, "cz_shapefiles/tx_commuting_zones_2020.gpkg")
 
 cz_sf <- sf::st_read(SHP_PATH, quiet = TRUE) |> sf::st_transform(4326)
 

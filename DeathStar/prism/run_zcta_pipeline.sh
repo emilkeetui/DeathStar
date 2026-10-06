@@ -47,7 +47,9 @@ mkdir -p "$LOGDIR"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 LOGFILE="$LOGDIR/zcta_pipeline_${TIMESTAMP}.log"
 
-PY="Z:/ek559/nys_algal_bloom/NYS algal bloom/code2/Scripts/python.exe"
+# Python interpreter: set PYTHON to override (teammates), e.g.
+#   PYTHON=python bash run_zcta_pipeline.sh
+PY="${PYTHON:-Z:/ek559/nys_algal_bloom/NYS algal bloom/code2/Scripts/python.exe}"
 
 log() {
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOGFILE"
@@ -106,7 +108,7 @@ fi
 # of itself, so a weather-panel rebuild does not invalidate its output.
 # It also hard-stops if that output already exists. Run it only when the
 # counts are genuinely missing, or when explicitly started at step 15.
-COUNTS_PARQUET="Z:/ek559/DeathStar/intermediate_data/health_visits/visit_counts_long.parquet"
+COUNTS_PARQUET=$("$PY" -c "import sys; sys.path.insert(0, '../utils'); from project_paths import load_config; print(load_config()['output_health']['counts_parquet'])")
 if [ "$START_STEP" -le 15 ]; then
   if [ "$START_STEP" -eq 15 ] || [ ! -f "$COUNTS_PARQUET" ]; then
     log "▶ Step 15: Aggregating TDI health-visit counts (zip5 x day)..."

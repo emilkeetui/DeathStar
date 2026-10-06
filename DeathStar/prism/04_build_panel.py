@@ -21,6 +21,7 @@ Output: output/tx_cz_daily_weather.csv (.parquet)
 import os
 import re
 import yaml
+import sys
 import warnings
 import numpy as np
 import pandas as pd
@@ -31,8 +32,10 @@ from datetime import date, timedelta
 warnings.filterwarnings("ignore", category=pd.errors.PerformanceWarning)
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 EXTRACTED_DIR = Path(cfg["output"]["extracted_dir"])
 OUT_CSV       = Path(cfg["output"]["panel_csv"])

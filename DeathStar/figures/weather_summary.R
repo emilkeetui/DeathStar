@@ -6,13 +6,19 @@
 # Author: EK  Date: 2026-04-08
 # ============================================================
 
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
+
 library(arrow)
 library(dplyr)
 library(ggplot2)
 
 # ── 1. Load and aggregate ─────────────────────────────────────────────────────
 
-weather <- read_parquet("C:/Users/emilk/deathstar/clean_data/tx_cz_daily_weather.parquet")
+weather <- read_parquet(file.path(paths$clean_dir, "tx_cz_daily_weather.parquet"))
 
 # Step 1: monthly mean within each CZ (°C → °F)
 cz_monthly <- weather %>%
@@ -66,7 +72,7 @@ ggplot(monthly_avg, aes(x = date)) +
     plot.caption.position = "plot"
   )
 
-ggsave("C:/Users/emilk/deathstar/output/figures/tx_monthly_temp.png",
+ggsave(file.path(paths$output_dir, "figures/tx_monthly_temp.png"),
        width = 8, height = 4.5, dpi = 300)
 
 cat("Saved: output/figures/tx_monthly_temp.png\n")

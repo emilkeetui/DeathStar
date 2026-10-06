@@ -48,8 +48,10 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 ZCTA_PANEL_PARQUET = Path(cfg["output_health"]["panel_parquet"])
 ZCTA_PANEL_CSV     = Path(cfg["output_health"]["panel_csv"])

@@ -1,0 +1,29 @@
+# ============================================================
+# paths_template.yaml — where YOUR copy of the project data lives
+#
+# Setup: copy this file to config/paths.yaml (same folder) and edit the
+# paths. config/paths.yaml is gitignored, so each person keeps their own.
+#
+# Every script reads data through these keys, never through a hardcoded
+# drive letter, so the same code runs whether your data is on the Z: drive,
+# in Box Drive, or anywhere else. The folders must have the SAME contents
+# and subfolder layout as the shared copy in Box ("Death star/Data").
+#
+# Use forward slashes (C:/Users/...), even on Windows.
+# Output (tables/figures) always goes to <repo>/output — not set here.
+# ============================================================
+
+# --- Required ------------------------------------------------
+raw_dir:          "C:/Users/YOUR_NETID/Box/Death star/Data/Raw"
+intermediate_dir: "C:/Users/YOUR_NETID/Box/Death star/Data/Intermediate"
+clean_dir:        "C:/Users/YOUR_NETID/Box/Death star/Data/Clean"
+
+# --- Optional ------------------------------------------------
+# Raw PRISM rasters. Only needed to re-run PRISM download/extraction
+# (steps 00-03, 10-12). Leave commented out otherwise.
+# prism_raw_dir: "D:/prism_raw"
+# prism800_dir:  "D:/prism_raw_800m_tx"
+
+# Extra R package library, if you install packages somewhere other than
+# R's default library.
+# r_lib: "C:/Users/YOUR_NETID/RPackages"

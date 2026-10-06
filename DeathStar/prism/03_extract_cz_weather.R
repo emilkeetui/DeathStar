@@ -16,7 +16,11 @@
 # Memory: ~120 MB per variable-year (TX-cropped float32 stack).
 # ============================================================
 
-.libPaths("Z:/ek559/RPackages")
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
 suppressPackageStartupMessages({
   library(terra)
   library(sf)
@@ -32,7 +36,7 @@ suppressPackageStartupMessages({
 })
 
 # ── 0. Configuration ───────────────────────────────────────
-cfg           <- yaml::read_yaml("Z:/ek559/DeathStar/DeathStar/prism/config.yaml")
+cfg           <- load_config()
 PRISM_DIR     <- cfg$prism$data_dir
 VARIABLES     <- cfg$prism$variables
 START_DATE    <- as.Date(cfg$prism$start_date)
