@@ -61,7 +61,8 @@ DeathStar/ (git root)
   log; `DeathStar/utils/sync_to_box.ps1` pushes Z: → Box (dry run by default).
 - **writing/** is edited in Overleaf (GitHub-synced). Documents read figures and
   tables directly from `output/`; don't copy them into `writing/`.
-- `main` is protected: all changes go through a pull request.
+- All code changes reach `main` through a pull request (a team rule; GitHub
+  doesn't enforce it on this plan). Overleaf pushes `writing/` straight to `main`.
 
 ---
 

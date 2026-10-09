@@ -346,9 +346,8 @@ GitHub Desktop → right-click the file → *Discard changes*.
   file is current: *Menu → Main document*). Overleaf syncs only the default
   branch and stops syncing if the repo's text files exceed 7 MB, so keep data
   and large CSVs out of git.
-- **Branch protection on `main`.** Overleaf pushes go straight to `main` as
-  the coauthor's own GitHub account, so `main` can't *require* pull requests
-  without blocking those pushes. `main` blocks force-pushes and deletion;
-  "code through pull requests" is a team rule rather than an enforced one.
+- **`main` is not technically protected.** Branch protection needs GitHub
+  Pro (or a public repo), and it would also block Overleaf's direct pushes.
+  "Code through pull requests" is a team rule, not something GitHub enforces.
 - **Pushing data to Box** from the Z: drive: `DeathStar/utils/sync_to_box.ps1`
   (dry run by default; `-Run` to copy). Requires `box_dir` in `config/paths.yaml`.
