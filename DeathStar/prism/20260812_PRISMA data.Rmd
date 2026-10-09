@@ -6,13 +6,18 @@ output: html_document
 ---
 # Extracting data from PRISM (NY, CT, and NJ ZCTAs in 2024)
 
-# You would want to change the following:
-lines 44
 
 ```{r}
 # ===========================================================
 # 1. Packages
 # ===========================================================
+
+# Locate the repo root and load this person's data paths (Box Drive or
+# config/paths.yaml). Knitting runs from this file's folder, so search upward.
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
 
 library(terra)
 library(sf)
@@ -30,7 +35,7 @@ options(tigris_use_cache = TRUE)
 # 2. User settings
 # ===========================================================
 
-raster_dir <- "C:/Users/akg9010/Desktop/rasters"
+raster_dir <- file.path(paths$intermediate_dir, "gridmet_rasters")
 
 dir.create(
   raster_dir,
