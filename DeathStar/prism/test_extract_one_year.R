@@ -1,12 +1,16 @@
 # Quick test: extract tmean for 2023 only and validate output
-.libPaths("Z:/ek559/RPackages")
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
 suppressPackageStartupMessages({
   library(terra); library(sf); library(exactextractr)
   library(dplyr); library(lubridate); library(yaml)
   library(glue); library(fs); library(readr); library(tidyr)
 })
 
-cfg           <- yaml::read_yaml("Z:/ek559/DeathStar/DeathStar/prism/config.yaml")
+cfg           <- load_config()
 PRISM_DIR     <- cfg$prism$data_dir
 SHP_PATH      <- file.path(cfg$commuting_zones$shp_dir, "tx_commuting_zones_2020.gpkg")
 EXTRACTED_DIR <- cfg$output$extracted_dir

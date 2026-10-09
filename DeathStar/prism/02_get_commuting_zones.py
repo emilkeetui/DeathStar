@@ -15,13 +15,16 @@ Output: data/cz_shapefiles/tx_commuting_zones_2020.gpkg
 """
 
 import yaml
+import sys
 import pandas as pd
 import geopandas as gpd
 from pathlib import Path
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 SHP_DIR     = Path(cfg["commuting_zones"]["shp_dir"])
 STATE_FIPS  = cfg["commuting_zones"]["state_fips"]   # "48"

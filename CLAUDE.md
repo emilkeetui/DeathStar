@@ -29,17 +29,40 @@ DeathStar/ (git root)
 │   ├── county_meta.csv                         # County crosswalk/metadata (254 rows)
 │   ├── cz_meta.csv                             # CZ crosswalk/metadata (49 rows)
 │   └── claimsclean.parquet                     # Cleaned TDI workers' comp claims
+├── config/                   # paths_template.yaml (committed); paths.yaml (gitignored,
+│                            #   per-person data locations; Emil's points at Z:)
 ├── DeathStar/                # Code
 │   ├── .claude/CLAUDE.md      # Project instructions (data safeguards, conventions)
 │   ├── build/                 # Data cleaning and construction scripts
 │   ├── prism/                 # PRISM weather pipeline (see below)
 │   ├── analysis/               # Regression and estimation scripts
-│   └── figures/                 # Plot and visualization scripts
+│   ├── figures/                 # Plot and visualization scripts
+│   └── utils/                   # project_paths.{R,py} path loader, sync_to_box.ps1
 ├── output/
 │   ├── tables/                # LaTeX/CSV regression tables
 │   └── figures/                # Publication-quality figures
+│                               #   output/ is COMMITTED; Overleaf reads it via GitHub sync
 └── writing/                   # Paper drafts and notes
 ```
+
+## Paths, data sharing and writing
+
+- **No hardcoded paths.** Scripts get data folders from `config/paths.yaml` via
+  `DeathStar/utils/project_paths.{R,py}`. `prism/config.yaml` uses `{raw_dir}`,
+  `{intermediate_dir}`, `{clean_dir}`, `{prism_raw_dir}`, `{prism800_dir}`,
+  `{output_dir}` placeholders — always load it with `load_config()`, never a
+  plain YAML reader. New scripts must use `paths$...` / `load_paths()`.
+  `config/paths.yaml` is optional: without it, the loaders fall back to Box
+  Drive's default `<home>/Box/Death star/Data/{Raw,Intermediate,Clean}`.
+- New scripts start from `DeathStar/analysis/_template.{R,py}`; R users open
+  `DeathStar.Rproj` so the working directory is the repo root.
+- **Box** (`Death star/Data/{Raw,Intermediate,Clean}`) is the team's shared
+  data copy; Z: is Emil's working copy. `DATA.md` is the inventory and change
+  log; `DeathStar/utils/sync_to_box.ps1` pushes Z: → Box (dry run by default).
+- **writing/** is edited in Overleaf (GitHub-synced). Documents read figures and
+  tables directly from `output/`; don't copy them into `writing/`.
+- All code changes reach `main` through a pull request (a team rule; GitHub
+  doesn't enforce it on this plan). Overleaf pushes `writing/` straight to `main`.
 
 ---
 

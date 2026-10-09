@@ -11,12 +11,19 @@ date range, since that would fabricate rows for ZCTAs in periods
 where they did not exist under that era's delineation.
 
 Column conventions mirror 04b_build_county_panel.py so the three
-panels (county/CZ/ZCTA) are interoperable.
+panels (county/CZ/ZCTA) are interoperable — including the weather
+column order, which follows prism800.variables (ppt first, then the
+temperature block).
+
+Zero is data, not missing, for ppt: 61.8-97.1% of Texas pixels are
+exactly 0.0 on a given day. The per-era skeleton left-join leaves NaN
+only where a raster-day genuinely failed to download, and nothing here
+ever fillna(0)s a precipitation value.
 
 Inputs:  intermediate_data/extracted_zcta/{var}_{era}_{YYYYMM}.csv
          clean_data/zcta_meta.csv
 Outputs: clean_data/tx_zcta_daily_weather.csv (.parquet)
-Author: EK  Date: 2026-08-12
+Author: EK  Date: 2026-08-12  (ppt folded in 2026-08-28)
 ===========================================================
 """
 
@@ -25,12 +32,15 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 import yaml
+import sys
 
 warnings.filterwarnings("ignore", category=pd.errors.PerformanceWarning)
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 EXTRACTED_DIR = Path(cfg["output_zcta"]["extracted_zcta_dir"])
 OUT_CSV       = Path(cfg["output_zcta"]["zcta_panel_csv"])
@@ -164,6 +174,7 @@ def add_humidity_variables(df: pd.DataFrame) -> pd.DataFrame:
 
 # ── 8. Plausibility flags (plan §6.5, reuse county panel ranges) ─
 REASONABLE_RANGES = {
+    "ppt"      : (-0.1, 800),  # mm/day; ~30 in/day covers extreme TX events
     "tmax"     : (-30,  55),   # °C
     "tmin"     : (-35,  40),
     "tmean"    : (-30,  50),
@@ -204,6 +215,14 @@ def print_coverage_report(df: pd.DataFrame):
         pct_valid = 100 * n_valid / len(df)
         mean_val = df[var].mean()
         print(f"  {var:10s}: {pct_valid:5.1f}% valid  (mean={mean_val:.2f})")
+
+    if "ppt" in df.columns:
+        n_valid_ppt = df["ppt"].notna().sum()
+        pct_zero = 100 * (df["ppt"] == 0).sum() / n_valid_ppt if n_valid_ppt else 0
+        print(f"\n  ppt exact-zero share of valid rows: {pct_zero:.1f}%  "
+              f"(zero is data, not missing)")
+        if pct_zero < 1.0:
+            print("  WARNING: near-zero exact-zero share — ppt extraction may be wrong.")
 
     print()
     print("  Rows by era:")

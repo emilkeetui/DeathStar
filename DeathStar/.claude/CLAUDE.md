@@ -3,10 +3,17 @@
 ## Project Overview
 
 This project estimates the causal effects of municipal worker heat ordinances
-(Austin 2010, Dallas 2015) and their repeal by Texas HB 2127 (September 2023)
-on workers' compensation claims and construction labor productivity.
-A difference-in-differences / event study design is used to exploit the staggered 
-adoption and sudden repeal of city-level ordinances as natural experiments.
+(Austin 2010, Dallas 2015, San Antonio 2023-08-31) and their repeal by Texas
+HB 2127 (September 2023) on workers' compensation claims and construction
+labor productivity. A difference-in-differences / event study design is used
+to exploit the staggered adoption and sudden repeal of city-level ordinances
+as natural experiments.
+
+⚠ San Antonio's ordinance effective date (2023-08-31) is one day before
+HB 2127's statewide repeal took effect (2023-09-01). Confirm the exact
+HB 2127 effective date and whether any injunction delayed it before treating
+San Antonio as having a meaningful pre-repeal treatment window — as recorded,
+its own-ordinance exposure could be as short as a single day.
 
 ---
 

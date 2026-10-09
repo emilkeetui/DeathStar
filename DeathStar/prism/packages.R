@@ -15,7 +15,10 @@ cran_packages <- c(
   "glue",           # String interpolation
   "furrr",          # Parallel purrr (parallel extraction by year)
   "progressr",      # Progress bars
-  "fs"              # File system operations
+  "fs",             # File system operations
+  "arrow",          # Parquet read/write (build/ and figures/ scripts)
+  "readxl",         # Excel crosswalks (build/claimsdata.r)
+  "tinytable"       # LaTeX tables (figures/ scripts)
 )
 
 install_if_missing <- function(pkg) {

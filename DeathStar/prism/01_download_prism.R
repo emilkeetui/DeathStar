@@ -10,7 +10,11 @@
 # Runtime: 4–12 hours for 7 variables × 16 years.
 # Tip: Run in a screen/tmux session.
 # ============================================================
-.libPaths("Z:/ek559/RPackages")
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
 install.packages('prism')
 install.packages('lubridate')
 install.packages('yaml')
@@ -26,7 +30,7 @@ library(fs)
 library(dplyr)
 
 # ── 0. Load configuration ─────────────────────────────────
-cfg       <- yaml::read_yaml("Z:/ek559/DeathStar/DeathStar/prism/config.yaml")
+cfg       <- load_config()
 prism_dir <- cfg$prism$data_dir
 variables <- cfg$prism$variables
 start_dt  <- as.Date(cfg$prism$start_date)

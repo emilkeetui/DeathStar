@@ -1,0 +1,20 @@
+
+
+industry-occupation classification information is only available for claimants
+with cash benefits
+
+Professional_Medical_Billing_Services_(sv1)_Header_Information
+max date: Timestamp('2024-06-30 00:00:00')
+min date: Timestamp('2021-01-01 00:00:00')
+
+Professional_Medical_Billing_Services_(SV1)_Header_Information_-_Historical
+max date: Timestamp('2019-12-31 00:00:00')
+min date: Timestamp('2010-01-01 00:00:00')
+
+Institutional_Medical_Billing_Services_(sv2)_Header_Information
+max date: Timestamp('2026-02-20 00:00:00')
+min date: Timestamp('2021-01-01 00:00:00')
+
+Institutional_Medical_Billing_Services_(SV2)_Header_Information_-_Historical    
+max date: Timestamp('2020-12-31 00:00:00')
+min date: Timestamp('2010-01-01 00:00:00')

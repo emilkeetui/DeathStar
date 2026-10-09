@@ -12,15 +12,24 @@ Checks:
   2. Vintage tripwire — no zcta510 row after 2019-12-31, no
      zcta520 row before 2020-01-01.
   3. Physical plausibility — tmin <= tmean <= tmax (tolerance),
-     tdmean <= tmean, 0 <= rh_mean <= 100, vpd_mean >= 0.
+     tdmean <= tmean, 0 <= rh_mean <= 100, vpd_mean >= 0,
+     0 <= ppt <= 800 with a nonzero share of exact zeros.
   4. Cross-panel consistency — area-weighted ZCTA tmax rolled up
-     to county-day vs tx_county_daily_weather; different
-     geographies/resolutions (800m vs 4km), so flag rather than
-     assert equality.
+     to county-day vs tx_county_daily_weather, and area-weighted
+     ZCTA ppt rolled up to CZ-day vs tx_cz_daily_weather; both
+     compare different geographies/resolutions (800m vs 4km), so
+     both flag rather than assert equality.
   5. Coverage — % non-NA by variable/year; low years flagged
      against logs/download_failures_800m.csv.
-  6. Spot check — Harris County ZCTA 77002, 2011-08-01..08-07
-     (2011 heat wave).
+  6. Spot checks — Harris County ZCTA 77002, 2011-08-01..08-07
+     (2011 heat wave) for temperature, and 2017-08-25..08-30
+     (Hurricane Harvey) for precipitation.
+
+Inputs:  clean_data/tx_zcta_daily_weather.parquet
+         clean_data/zcta_meta.csv
+         clean_data/tx_county_daily_weather.parquet
+         clean_data/tx_cz_daily_weather.parquet
+Outputs: intermediate_data/extracted_zcta/ppt_cz_rollup_check.csv
 ===========================================================
 """
 
@@ -30,12 +39,16 @@ import pandas as pd
 from pathlib import Path
 import yaml
 
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 ZCTA_PANEL   = Path(cfg["output_zcta"]["zcta_panel_parquet"])
 ZCTA_META    = Path(cfg["output_zcta"]["zcta_meta_csv"])
 COUNTY_PANEL = Path(cfg["output"]["county_panel_parquet"])
+CZ_PANEL     = Path(cfg["output"]["panel_parquet"])
+ROLLUP_CSV   = Path(cfg["output_zcta"]["ppt_rollup_check_csv"])
 VARIABLES    = cfg["prism800"]["variables"]
 ERAS         = cfg["zcta"]["eras"]
 FAILURES_LOG = Path("logs/download_failures_800m.csv")
@@ -117,7 +130,17 @@ if "vpd_mean" in zcta.columns:
     vpd = zcta["vpd_mean"].dropna()
     check("vpd_mean >= 0", (vpd >= 0).all())
 
+if "ppt" in zcta.columns:
+    ppt_valid = zcta["ppt"].dropna()
+    n_zero = (ppt_valid == 0).sum()
+    pct_zero = 100 * n_zero / len(ppt_valid) if len(ppt_valid) else 0
+    # A dry day is a real 0.0 mm, not a gap. If this collapses toward zero the
+    # extraction has gone wrong (or something has fillna'd the column away).
+    check("ppt has a nonzero share of exact zeros (zero is data, not missing)",
+          pct_zero > 1.0, f"{pct_zero:.1f}% of valid rows are exactly 0")
+
 REASONABLE_RANGES = {
+    "ppt"      : (-0.1, 800),
     "tmax"     : (-30,  55),
     "tmin"     : (-35,  40),
     "tmean"    : (-30,  50),
@@ -162,6 +185,51 @@ if COUNTY_PANEL.exists():
 else:
     print(f"  Skipped: {COUNTY_PANEL} not found")
 
+# ── 4b. Cross-panel consistency: ppt rolled up to CZ-day ──
+print("\n--- 4b. Cross-panel consistency (ZCTA ppt -> CZ rollup vs CZ panel) ---")
+if "ppt" in zcta.columns and CZ_PANEL.exists():
+    cz = pd.read_parquet(CZ_PANEL, columns=["cz_id", "date", "ppt"])
+    cz["cz_id"] = cz["cz_id"].astype(str)
+    cz["date"] = pd.to_datetime(cz["date"])
+
+    ppt_valid_rows = zcta.dropna(subset=["ppt", "area_km2", "cz_id"]).copy()
+    ppt_valid_rows["cz_id"] = ppt_valid_rows["cz_id"].astype("Int64").astype(str)
+    rollup = (
+        ppt_valid_rows.groupby(["cz_id", "date"])
+        .apply(lambda g: np.average(g["ppt"], weights=g["area_km2"]), include_groups=False)
+        .reset_index(name="ppt_from_zcta")
+    )
+
+    merged_ppt = rollup.merge(cz, on=["cz_id", "date"], how="inner")
+    merged_ppt["abs_diff"] = (merged_ppt["ppt_from_zcta"] - merged_ppt["ppt"]).abs()
+
+    n_compared = len(merged_ppt)
+    corr = merged_ppt["ppt_from_zcta"].corr(merged_ppt["ppt"]) if n_compared else float("nan")
+    mae = merged_ppt["abs_diff"].mean() if n_compared else float("nan")
+    n_large_diff = (merged_ppt["abs_diff"] > 2.0).sum()
+    pct_large_diff = 100 * n_large_diff / n_compared if n_compared else 0
+
+    print(f"    n CZ-days compared : {n_compared:,}")
+    print(f"    correlation        : {corr:.4f}")
+    print(f"    mean abs diff      : {mae:.3f} mm")
+    print(f"    |delta| > 2mm      : {n_large_diff:,} ({pct_large_diff:.2f}%)")
+    check("ZCTA-rollup vs CZ ppt: correlation > 0.95 (flag, not assert-equal — "
+          "different geography/resolution)", corr > 0.95, f"corr={corr:.4f}")
+
+    ROLLUP_CSV.parent.mkdir(parents=True, exist_ok=True)
+    per_cz = (merged_ppt.groupby("cz_id")
+              .agg(n_days=("date", "count"),
+                   corr=("ppt_from_zcta", lambda s: s.corr(merged_ppt.loc[s.index, "ppt"])),
+                   mae=("abs_diff", "mean"),
+                   pct_large_diff=("abs_diff", lambda s: 100 * (s > 2.0).mean()))
+              .reset_index())
+    per_cz.to_csv(ROLLUP_CSV, index=False)
+    print(f"    Wrote per-CZ summary -> {ROLLUP_CSV}")
+elif "ppt" not in zcta.columns:
+    print("  Skipped: panel has no ppt column")
+else:
+    print(f"  Skipped: {CZ_PANEL} not found")
+
 # ── 5. Coverage report ────────────────────────────────────
 print("\n--- 5. Coverage report ---")
 report_vars = VARIABLES + ["rh_mean", "vpd_mean"]
@@ -200,6 +268,21 @@ else:
     mean_tmax = spot["tmax"].mean()
     check("77002 2011-08-01..07 mean tmax in plausible Houston August range (30-42°C)",
           30 <= mean_tmax <= 42, f"actual={mean_tmax:.1f}°C")
+
+print("\n--- 6b. Spot check: ZCTA 77002, 2017-08-25..08-30 (Hurricane Harvey) ---")
+if "ppt" not in zcta.columns:
+    print("  Skipped: panel has no ppt column")
+else:
+    harvey = zcta[(zcta["zcta5"] == "77002") &
+                  (zcta["date"] >= "2017-08-25") & (zcta["date"] <= "2017-08-30")]
+    if harvey.empty:
+        print("  ZCTA 77002 not found for this date range (check era coverage)")
+    else:
+        print(harvey[["zcta5", "date", "ppt"]].to_string(index=False))
+        total_ppt = harvey["ppt"].sum()
+        # Unmissable signal if units, dates and geography all line up.
+        check("77002 2017-08-25..30 total ppt is a clear Harvey signal (>= 200mm)",
+              total_ppt >= 200, f"actual total={total_ppt:.1f}mm")
 
 # ── Summary ──────────────────────────────────────────────
 print("\n" + "=" * 55)

@@ -1,9 +1,14 @@
 # config.yaml
 # Shared configuration for Texas CZ Weather workflow
+#
+# Paths use placeholders — {raw_dir}, {intermediate_dir}, {clean_dir},
+# {prism_raw_dir}, {prism800_dir}, {output_dir} — filled in from each
+# person's config/paths.yaml. Load this file with load_config() from
+# DeathStar/utils/project_paths.{py,R}, never with a plain YAML reader.
 
 prism:
   # Local directory where PRISM BIL files are stored
-  data_dir: "Z:/ek559/DeathStar/prism_raw"
+  data_dir: "{prism_raw_dir}"
 
   # Variables to extract
   variables:
@@ -31,51 +36,51 @@ commuting_zones:
   state_fips: "48"
 
   # Where to save CZ shapefile
-  shp_dir: "Z:/ek559/DeathStar/intermediate_data/cz_shapefiles"
+  shp_dir: "{intermediate_dir}/cz_shapefiles"
 
   # CZ vintage used
   vintage: 2020
 
   # Local crosswalk file (county FIPS -> CZ)
-  crosswalk: "Z:/ek559/DeathStar/raw_data/commuting-zones-2020.csv"
+  crosswalk: "{raw_dir}/commuting-zones-2020.csv"
 
   # Local county shapefile directory
-  county_shp: "Z:/ek559/DeathStar/raw_data/admin_boundaries/cb_2024_us_county_500k/cb_2024_us_county_500k.shp"
+  county_shp: "{raw_dir}/admin_boundaries/cb_2024_us_county_500k/cb_2024_us_county_500k.shp"
 
 counties:
   # Texas FIPS code
   state_fips: "48"
 
   # Where to save county polygon file
-  shp_dir: "Z:/ek559/DeathStar/intermediate_data/county_shapefiles"
+  shp_dir: "{intermediate_dir}/county_shapefiles"
 
   # Census cartographic boundary vintage used
   vintage: 2024
 
   # Local crosswalk file (county FIPS -> CZ), same source as commuting_zones
-  crosswalk: "Z:/ek559/DeathStar/raw_data/commuting-zones-2020.csv"
+  crosswalk: "{raw_dir}/commuting-zones-2020.csv"
 
   # Local county shapefile directory, same source as commuting_zones
-  county_shp: "Z:/ek559/DeathStar/raw_data/admin_boundaries/cb_2024_us_county_500k/cb_2024_us_county_500k.shp"
+  county_shp: "{raw_dir}/admin_boundaries/cb_2024_us_county_500k/cb_2024_us_county_500k.shp"
 
 output:
   # Intermediate per-year extraction CSVs
-  extracted_dir: "Z:/ek559/DeathStar/intermediate_data/extracted"
+  extracted_dir: "{intermediate_dir}/extracted"
 
   # Intermediate per-year county extraction CSVs
-  extracted_county_dir: "Z:/ek559/DeathStar/intermediate_data/extracted_county"
+  extracted_county_dir: "{intermediate_dir}/extracted_county"
 
   # Final CZ panel dataset (derived from county panel)
-  panel_csv:     "Z:/ek559/DeathStar/clean_data/tx_cz_daily_weather.csv"
-  panel_parquet: "Z:/ek559/DeathStar/clean_data/tx_cz_daily_weather.parquet"
+  panel_csv:     "{clean_dir}/tx_cz_daily_weather.csv"
+  panel_parquet: "{clean_dir}/tx_cz_daily_weather.parquet"
 
   # Final county panel dataset
-  county_panel_csv:     "Z:/ek559/DeathStar/clean_data/tx_county_daily_weather.csv"
-  county_panel_parquet: "Z:/ek559/DeathStar/clean_data/tx_county_daily_weather.parquet"
+  county_panel_csv:     "{clean_dir}/tx_county_daily_weather.csv"
+  county_panel_parquet: "{clean_dir}/tx_county_daily_weather.parquet"
 
   # Metadata / crosswalk files
-  county_meta_csv: "Z:/ek559/DeathStar/clean_data/county_meta.csv"
-  cz_meta_csv:     "Z:/ek559/DeathStar/clean_data/cz_meta.csv"
+  county_meta_csv: "{clean_dir}/county_meta.csv"
+  cz_meta_csv:     "{clean_dir}/cz_meta.csv"
 
   # Coordinate reference system for spatial operations
   crs: "EPSG:4326"
@@ -87,15 +92,27 @@ output:
 
 prism800:
   base_url:   "https://services.nacse.org/prism/data/get/us/800m"
-  clip_dir:   "Z:/ek559/DeathStar/prism_raw_800m_tx"
-  variables:  [tmax, tmin, tmean, tdmean]
+  clip_dir:   "{prism800_dir}"
+  # Variable order is the panel's weather-column order (step 13). Matches the
+  # CZ/county panels: ppt first, then the temperature block.
+  variables:  [ppt, tmax, tmin, tmean, tdmean]
   start_date: "2010-01-01"
   end_date:   "2026-03-17"
   tx_bbox:    [-106.75, 25.75, -93.4, 36.6]   # xmin, ymin, xmax, ymax (EPSG:4269)
   request_sleep_sec: 2
+  # Per-variable floor on the CONUS zip PRISM returns, below which the response
+  # is treated as truncated/an error page and retried. MUST stay per-variable:
+  # temperature zips are a near-constant ~40 MB, but a dry CONUS ppt day is
+  # ~8 MB and can go under 1 MB. Applying the 30 MB temperature floor to ppt
+  # silently rejects every dry day as "undersized", burns ~8.5 min/day in
+  # backoff retries, and yields a wet-day-biased series that still looks
+  # "mostly complete". Do not raise the ppt entry toward 30.
+  min_zip_mb:
+    default: 30
+    ppt: 4
 
 zcta:
-  shp_dir: "Z:/ek559/DeathStar/intermediate_data/zcta_shapefiles"
+  shp_dir: "{intermediate_dir}/zcta_shapefiles"
   eras:
     - {name: zcta510, start: "2010-01-01", end: "2019-12-31",
        url: "https://www2.census.gov/geo/tiger/GENZ2019/shp/cb_2019_us_zcta510_500k.zip",
@@ -105,7 +122,119 @@ zcta:
        id_col: "ZCTA5CE20"}
 
 output_zcta:
-  extracted_zcta_dir:  "Z:/ek559/DeathStar/intermediate_data/extracted_zcta"
-  zcta_panel_csv:      "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_weather.csv"
-  zcta_panel_parquet:  "Z:/ek559/DeathStar/clean_data/tx_zcta_daily_weather.parquet"
-  zcta_meta_csv:       "Z:/ek559/DeathStar/clean_data/zcta_meta.csv"
+  extracted_zcta_dir:  "{intermediate_dir}/extracted_zcta"
+  zcta_panel_csv:      "{clean_dir}/tx_zcta_daily_weather.csv"
+  zcta_panel_parquet:  "{clean_dir}/tx_zcta_daily_weather.parquet"
+  zcta_meta_csv:       "{clean_dir}/zcta_meta.csv"
+  # Step 14 §4b: ZCTA ppt rolled up to CZ-day vs the independent 4km CZ panel.
+  ppt_rollup_check_csv: "{intermediate_dir}/extracted_zcta/ppt_cz_rollup_check.csv"
+
+# ============================================================
+# Health-visit counts (PLAN_zcta_health_visits.md) — additive
+# pipeline, does not touch any key above.
+# ============================================================
+
+health:
+  raw_dir: "{raw_dir}/DeathStar health data"
+  date_col:     "Bill Selection Date"
+  bill_id_col:  "Bill ID"
+  zip_home_col: "Employee Mailing Postal Code"
+  zip_fac_col:  "Facility Postal Code"
+  chunksize: 1000000
+  # Processed in (dataset, priority) order; on a Bill ID collision the
+  # earlier (newer-pull) entry wins — see plan §3.4.
+  files:
+    - {dataset: inst, priority: 1, name: "Institutional_Medical_Billing_Services_(SV2)_Header_Information_20260317.csv"}
+    - {dataset: inst, priority: 2, name: "Institutional_Medical_Billing_Services_(SV2)_Header_Information_-_Historical_20260317.csv"}
+    - {dataset: prof, priority: 1, name: "Professional_Medical_Billing_Services_(SV1)_Header_Information_20260616.csv"}
+    - {dataset: prof, priority: 2, name: "Professional_Medical_Billing_Services_(SV1)_Header_Information_20260317.csv"}
+    - {dataset: prof, priority: 3, name: "Professional_Medical_Billing_Services_(SV1)_Header_Information_-_Historical_20260317.csv"}
+
+output_health:
+  health_dir:      "{intermediate_dir}/health_visits"
+  counts_parquet:  "{intermediate_dir}/health_visits/visit_counts_long.parquet"
+  source_profile:  "{intermediate_dir}/health_visits/source_profile.csv"
+  diagnostics_csv: "{intermediate_dir}/health_visits/diagnostics.csv"
+  unmatched_csv:   "{intermediate_dir}/health_visits/unmatched_zips.csv"
+  panel_parquet:   "{clean_dir}/tx_zcta_daily_panel.parquet"
+  panel_csv:       "{clean_dir}/tx_zcta_daily_panel.csv"
+
+# ============================================================
+# CZ x day health-visit panel (PLAN_cz_health_visits.md) —
+# additive, reuses the Step-15 counts and the CZ weather panel.
+# ============================================================
+
+output_cz_health:
+  zip5_to_cz_csv:      "{intermediate_dir}/health_visits/zip5_to_cz.csv"
+  cz_unmatched_csv:    "{intermediate_dir}/health_visits/cz_unmatched_zips.csv"
+  reconciliation_csv:  "{intermediate_dir}/health_visits/cz_vs_zcta_reconciliation.csv"
+  cz_panel_parquet:    "{clean_dir}/tx_cz_daily_panel.parquet"
+  cz_panel_csv:        "{clean_dir}/tx_cz_daily_panel.csv"
+
+# ============================================================
+# Header-vs-detail comparison (PLAN_header_vs_detail.md) —
+# diagnostic only; writes nothing any other step reads.
+# ============================================================
+
+health_compare:
+  header_file: "Professional_Medical_Billing_Services_(SV1)_Header_Information_-_Historical_20260317.csv"
+  detail_file: "Professional_Medical_Billing_Services_(SV1)_Detail_Information_-_Historical_jan2018-jun2018.csv"
+  window_start: "2018-01-01"
+  window_end:   "2018-06-30"
+  chunksize: 500000
+
+output_health_compare:
+  compare_dir:    "{intermediate_dir}/health_compare"
+  profile_csv:    "{intermediate_dir}/health_compare/hd_profile.csv"
+  bills_parquet:  "{intermediate_dir}/health_compare/hd_bills_detail.parquet"
+  header_parquet: "{intermediate_dir}/health_compare/hd_header_2018h1.parquet"
+  daily_csv:      "{intermediate_dir}/health_compare/hd_daily_counts.csv"
+  linkage_csv:    "{intermediate_dir}/health_compare/hd_linkage.csv"
+  geo_matrix_csv: "{intermediate_dir}/health_compare/hd_geo_matrix.csv"
+  pos_geo_csv:    "{intermediate_dir}/health_compare/hd_pos_geo.csv"
+  svc_lag_csv:    "{intermediate_dir}/health_compare/hd_service_date_lag.csv"
+  orphans_csv:    "{intermediate_dir}/health_compare/hd_orphans_sample.csv"
+  report_md:      "{output_dir}/health_header_vs_detail_report.md"
+
+# ============================================================
+# City treatment geography (PLAN_city_treatment_geography.md) — additive.
+# Time-varying TIGER/Line Place boundaries for the three ordinance
+# cities, plus CZ and ZCTA crosswalks by areal intersection.
+# ============================================================
+
+cities:
+  # TIGER/Line Place, state 48. 2010 uses a different path+suffix (plan §1.1).
+  url_template:      "https://www2.census.gov/geo/tiger/TIGER{year}/PLACE/tl_{year}_48_place.zip"
+  url_template_2010: "https://www2.census.gov/geo/tiger/TIGER2010/PLACE/2010/tl_2010_48_place10.zip"
+  start_year: 2010
+  end_year:   2025          # TIGER2026 not published as of 2026-08-28 (plan §1.1)
+  carry_forward_to: 2026    # 2026 rows reuse the 2025 boundary, flagged
+  area_crs: "EPSG:3083"     # Texas Centric Albers Equal Area (plan §1.4)
+
+  targets:
+    - {geoid: "4805000", city: "Austin"}
+    - {geoid: "4819000", city: "Dallas"}
+    - {geoid: "4865000", city: "San Antonio"}
+
+  # Inclusion rule: intersection area strictly greater than this, in m^2.
+  # 0.0 is the user-specified rule (plan §6.4). Raising it is a deliberate
+  # analytic choice, not a bug fix — the shares are stored either way (§4).
+  min_intersection_m2: 0.0
+
+  shp_dir:   "{intermediate_dir}/city_shapefiles"
+  cache_dir: "{intermediate_dir}/city_shapefiles/_raw_place"
+
+output_cities:
+  city_boundaries_gpkg: "{intermediate_dir}/city_shapefiles/tx_city_boundaries.gpkg"
+  city_meta_csv:        "{clean_dir}/city_meta.csv"
+  city_cz_xwalk_csv:    "{clean_dir}/city_cz_xwalk.csv"
+  city_zcta_xwalk_csv:  "{clean_dir}/city_zcta_xwalk.csv"
+  overlap_report_csv:   "{intermediate_dir}/city_shapefiles/overlap_diagnostics.csv"
+
+  # Step 33 — geography-only city-membership indicators, joinable onto the
+  # weather+health panels by (zcta5, date) / (cz_id, date). NOT a treatment
+  # indicator (no ordinance dates applied) — see step 33 header.
+  city_zcta_indicator_csv:     "{clean_dir}/city_zcta_indicator.csv"
+  city_zcta_indicator_parquet: "{clean_dir}/city_zcta_indicator.parquet"
+  city_cz_indicator_csv:       "{clean_dir}/city_cz_indicator.csv"
+  city_cz_indicator_parquet:   "{clean_dir}/city_cz_indicator.parquet"

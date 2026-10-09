@@ -1,0 +1,127 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx} % Required for inserting images
+
+% Figures and tables come straight from the repo's output/ folder (synced to
+% Overleaf through GitHub) -- never upload copies. Each path is listed twice so
+% the file compiles from the repo root (Overleaf) or from writing/ (locally).
+\graphicspath{{output/figures/}{../output/figures/}{writing/figures_static/}{figures_static/}}
+\makeatletter
+\def\input@path{{output/tables/}{../output/tables/}}
+\makeatother
+\usepackage{tabularray}
+\usepackage[dvipsnames,svgnames,x11names]{xcolor}
+\UseTblrLibrary{booktabs}
+\UseTblrLibrary{siunitx}
+\usepackage{natbib}
+\usepackage{amsmath}
+\usepackage{gensymb} 
+\usepackage{pdflscape}
+\usepackage{hyperref}
+\usepackage{url}
+\newcommand{\tinytableDefineColor}[3]{\definecolor{#1}{#2}{#3}}
+\geometry{margin=1in}
+
+\date{}
+\begin{document}
+
+\begin{center} {\Large\bfseries Preliminary difference-in-discontinuities analysis for San Antonio heat ordinance  \par}
+\end{center}
+
+\vspace{0.5em}
+
+
+\section{Introduction}
+In 2023, the City of San Antonio passed ordinance 585, which added heat illness prevention measures to contracting requirements for certain city projects. The requirements are triggered when the heat index equals or exceeds 95\degree\ Fahrenheit. Under these conditions, the city contractor must take a set of actions ``for all on-site workers working in outdoor or unconditioned spaces.''. These actions include include (1) a mandated fifteen minute break for every four hours worked, (2) the provision of a heat relief station with shade and water at the work site, (3) worker and supervisor training on heat hazards, and (4) the posting of heat illness ordinance signage in Spanish and English.\footnote{See Figure \ref{fig:beat_heat}.} The ordinance became effective on August 31, 2023 and remains in effect today. Prior to the ordinance's passing, the city of San Antonio had no heat-specific outdoor worker protections but city contractors were subject to the General Duty Clause, Section 5(a)(l) of the Occupational Safety and Health Act (OSHA) of 1970, which requires that places of employment be ``free from recognized hazards that are causing or likely to cause death or serious harm to employees.'' San Antonio's ordinance acknowledges the existing OSHA rule but noted that the``City wishes to provide heat safety requirements to further guide its contractors to better protect their employees working on City funded projects.''
+
+The preliminary results that follow explore the effects of the City's ordinance on medical visits covered under Workers' Compensation in San Antonio's commuting zone. The analysis uses a difference-in-discontinuities (RD-DiD) design that exploits the 95\degree\ Fahrenheit threshold and the pre-/post-ordinance regimes \citep{grembi2016fiscal}. The concern with adopting a regression discontinuity (RD) design in our setting is that it's possible that behavior may change around the 95\degree\ threshold for reasons other than the ordinance (e.g., public health communications about heat safety). By exploiting an additional source of variation (i.e., the pre-/post-ordinance periods), the RD-DiD design differences out the effects of other shocks that happen around the threshold. Thus, the RD-DiD model is well suited to our setting.
+
+\section{Data}
+The outcome variables in our analysis reflect daily counts of Workers' Compensation claims for hospital or doctor visits (i.e., medical utilization). These data come from the Texas Department of Insurance Workers' Compensation program, which pays medical expenses and lost wages from workplace injuries. We restrict attention to claims for visits in the San Antonio commuting zone, which covers X counties including Bexar county where the City of San Antonio is located. The data cover the period from January 1, 2010 to March 17,2026.\footnote{Some data are unavailable for 2020.}
+
+The Texas Workers' Compensation data provide a rich source of information on worker health for our project. All Texas governmental entities must have workers’ compensation coverage. While private employers are not required to do so, 82\% of all Texas workers are covered \cite{tdi_employer_part}. The system covers undocumented workers, so although we cannot see the immigration status of injured workers in the data, this demographic is included. The data cover all workplace injuries in Texas that result in a worker receiving medical treatment covered by workers' compensation insurance. They do not identify the location where the injury occurred, so we infer workplace location using the location of the medical visit or the worker's home. 
+
+We merge the Workers' Compensation data with daily weather data from PRISM \citep{prismOfficial}. PRISM provides 4-km, gridded data on daily mean and maximum temperature, precipitation, mean dew point, and relative humidity. We aggregate to the commuting zone such that we measure the temperature (or precipitation, etc.) in a commuting zone on a particular day as the area-weighted mean of PRISM grid cells overlapping with the commuting zone boundary. After aggregating, we use the daily maximum temperature and relative humidity in the commuting zone to calculate daily heat index.\footnote{See \url{https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml}. An alternative would be to calculate the heat index using the same procedure but instead applying the daily mean temperature.} Figure \ref{fig:hi_distr} shows the distribution of daily heat index over the sample period.
+
+\vspace{1em}
+\includegraphics[scale=0.53]{claims_per_100k_overtime.png}
+\vspace{1em}
+
+For the labor productivity analyses in research objective (4), we will file a public information request with the Texas Department of Transportation (TXDOT) to obtain construction project records. Through the State's SiteManager system, TXDOT project managers  submit Daily Work Reports, recording observed weather, personnel on site, hours worked, equipment used, and daily output (for example, installed quantities) \citep{txdot_dwr_guide}. These daily microdata are a very promising avenue for examining the effects of extreme heat on construction worker health and productivity, as well as the potential mitigating effects of local ordinances.
+
+
+
+\section{Empirical approach}
+
+The enactment and sudden, unexpected repeal of heat ordinances in Texas cities creates a natural experiment -- an opportunity to exploit exogenous variation in these local policies to statistically estimate their causal effect on worker health. Eq. 1 describes our basic econometric model, in which $M_{zt}$ is a measure of total medical utilization per 100,000 workers in commuting zone $z$ on day $t$. Following a common approach in the climate economics literature, we will create a set of $K$ binned temperature variables, $T_{kzt}$, equal to one if the temperature in commuting zone $z$ on day $t$ falls within the temperature range represented by bin $k$, else zero. Each estimate of $\beta_k$ represents the marginal effect on medical utilization of temperatures in bin $k$ relative to a baseline, moderate temperature range. $CityOrd_{z}$ is an indicator variable equal to one if the city containing commuting zone $z$ has a municipal worker heat ordinance at any point during the study period, else zero. $X_{zt}$ is a set of factors that vary by commuting zone and day, may affect medical utilization, and could be correlated with temperature (e.g., air pollution, precipitation). We also include a commuting zone fixed effect, $\mu_z$, and a day fixed effect, $\phi_t$, to control comprehensively and flexibly for potential confounders. For example, $\phi_t$ will sweep out variation in medical utilization due to the pandemic, observed in the figure above. The main coefficients of interest, $\pi_k$, will be our estimates of the mitigating impact of city heat ordinances on the medical utilization effects of temperature. The sudden repeal of heat ordinances statewide by HB 2127 in 2023 provides an additional opportunity for a difference-in-differences (DID) and event study approach, which we will implement.
+
+\begin{equation}
+\begin{split}
+M_{zt} = \sum^K_{k=1}\beta_k T_{kzt}+ \sum^K_{k=1}\gamma_k(T_{kzt}\times CityOrd_{z}) + \\
+              \sum^K_{k=1}\pi_k \left(T_{kzt}\times CityOrd_{z}\times Post_t\right) + \delta X_{zt} + \mu_z + \phi_t + \epsilon_{zt}
+\end{split}
+\end{equation}
+
+Our final empirical tasks will be to estimate the impacts of municipal heat ordinances and their repeal by HB 2127 on worker productivity in Texas' construction sector. For these analyses, the baseline model will be similar to Eq. 1, except that the dependent variable, drawn from the TXDOT data, will be $(\frac{c}{L})_{pt}$, a measure of daily productivity -- output ($c$) divided by workers or worker-hours on site ($L$) for construction project $p$ on day $t$. Because we will observe the construction labor productivity data at the level of an individual project, we will characterize temperature at that spatial scale and use a set of fixed effects and additional controls ($X$) appropriate to the project-scale data.
+
+\section{Results}
+
+The PI, Sheila Olmstead, is an environmental economist whose recent work focusing on health includes an analysis of the likely human health and environmental justice impacts of deploying carbon capture and storage at U.S. industrial facilities and power plants. Co-PI Mary Evans, also an environmental economist, has recently published a paper on the effects of extreme heat on child maltreatment. Co-PI Arnab Ghosh is a physician and sociologist with extensive work on health, extreme weather events (including heat), and environmental justice. In addition to strong track records of peer-reviewed publication and external funding, all three PIs have  experience translating research to impact through direct interaction with policymakers, as well as through podcasts, blogs, social media, and other non-academic communication. This project will be their first collaboration.
+\clearpage
+\newpage
+
+\section*{Figures and Tables}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{Beat_the_Heat_Poster_-_English.pdf}
+  \caption{Example of Signage Required Under San Antonio's Ordinance} \label{fig:beat_heat}
+  
+  \vspace{0.5em}
+  \begin{minipage}{\linewidth}
+    \footnotesize
+    \textit{Note:} Received on 9/11/2026 in response to Open Records Request W818490-090926 to the City of San Antonio. Similar signage in Spanish was also required to be posted on the job site.
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{sanant_hitmax_hist.png}
+  \caption{Distribution of Daily Heat Index in San Antonio, 2020-2026 } \label{fig:hi_distr}
+  
+  \vspace{0.5em}
+  \begin{minipage}{\linewidth}
+    \footnotesize
+    \textit{Note:} PRISM data for January 1, 2010 to March 17, 2026.
+  \end{minipage}
+\end{figure}
+
+\begin{landscape}
+  
+\begin{table}[htbp]\centering
+\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}
+\caption{Difference-in-Discontinuities: Main Results} \label{tab:main}
+\begin{tabular}{l*{7}{c}}
+\toprule
+                    &\multicolumn{1}{c}{(1)}&\multicolumn{1}{c}{(2)}&\multicolumn{1}{c}{(3)}&\multicolumn{1}{c}{(4)}&\multicolumn{1}{c}{(5)}&\multicolumn{1}{c}{(6)}&\multicolumn{1}{c}{(7)}\\
+                    &\multicolumn{1}{c}{Main (bw=15)}&\multicolumn{1}{c}{bw=5}&\multicolumn{1}{c}{bw=10}&\multicolumn{1}{c}{bw=20}&\multicolumn{1}{c}{Quadratic (bw=15)}&\multicolumn{1}{c}{+ Month/DOW FE}&\multicolumn{1}{c}{Alt pre-period}\\
+\midrule
+Diff-in-Disc        &       4.300\sym{*}  &       3.824         &       5.476\sym{**} &       4.584\sym{**} &       6.498\sym{*}  &       2.669\sym{*}  &       3.218         \\
+                    &     (2.244)         &     (3.707)         &     (2.621)         &     (1.902)         &     (3.334)         &     (1.586)         &     (2.491)         \\
+\midrule
+Observations        &        2092         &         697         &        1402         &        2990         &        2092         &        2092         &        1012         \\
+\bottomrule
+\multicolumn{8}{l}{\footnotesize Robust standard errors in parentheses. * p<0.10, ** p<0.05, *** p<0.01.}\\
+\multicolumn{8}{l}{\footnotesize Running variable: heat index minus 95. post: pre/post Aug 31, 2023.}\\
+\end{tabular}
+\end{table}
+
+\end{landscape}
+
+
+\bibliographystyle{apalike}
+\IfFileExists{writing/deathstar_bib.bib}{\bibliography{writing/deathstar_bib}}{\bibliography{deathstar_bib}}
+
+
+
+\end{document}

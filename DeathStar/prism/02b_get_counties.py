@@ -17,13 +17,16 @@ Output: intermediate_data/county_shapefiles/tx_counties_2024.gpkg
 """
 
 import yaml
+import sys
 import pandas as pd
 import geopandas as gpd
 from pathlib import Path
 
 # ── 0. Config ─────────────────────────────────────────────
-with open("config.yaml") as f:
-    cfg = yaml.safe_load(f)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+from project_paths import load_config  # noqa: E402  fills {raw_dir} etc. from config/paths.yaml
+
+cfg = load_config()
 
 SHP_DIR      = Path(cfg["counties"]["shp_dir"])
 STATE_FIPS   = cfg["counties"]["state_fips"]   # "48"

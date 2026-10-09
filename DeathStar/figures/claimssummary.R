@@ -13,6 +13,12 @@
 # install.packages(c('arrow', 'dplyr', 'modelsummary', 'tinytable', 'knitr',
 #                    'readr', 'ggplot2'))
 
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
+
 library(arrow)
 library(dplyr)
 library(readr)
@@ -23,7 +29,7 @@ library(ggplot2)
 
 # ── 1. Load cleaned individual claims ─────────────────────────────────────────
 
-claims <- read_parquet("C:/Users/emilk/deathstar/processed_data/intermediate/claimsclean.parquet")
+claims <- read_parquet(file.path(paths$intermediate_dir, "claimsclean.parquet"))
 
 claims <- claims %>%
   mutate(
@@ -103,16 +109,16 @@ bind_rows(cont_rows, gender_rows, marital_rows) %>%
   setNames(c("", "", "N", "Mean", "SD", "Min", "Max", "\\%")) %>%
   theme_striped() %>%
   theme_latex(resize_width = 1, resize_direction = "down") %>%
-  save_tt("C:/Users/emilk/deathstar/output/tables/individual_claims_sum.tex", overwrite = TRUE)
+  save_tt(file.path(paths$output_dir, "tables/individual_claims_sum.tex"), overwrite = TRUE)
 
 # ── 3. Top 10 ICD diagnosis codes ─────────────────────────────────────────────
 
-icd9 <- read_csv("C:/Users/emilk/deathstar/raw_data/icd9 and icd10/icd9dx2015.csv") %>%
+icd9 <- read_csv(file.path(paths$raw_dir, "icd9 and icd10/icd9dx2015.csv")) %>%
   select(code = dgns_cd, description = longdesc) %>%
   mutate(code = as.character(code))
 
 icd10 <- read_fwf(
-  "C:/Users/emilk/deathstar/raw_data/icd9 and icd10/FY24-CMS-1785-F-Code-Descriptions/icd10cm_codes_2024.txt",
+  file.path(paths$raw_dir, "icd9 and icd10/FY24-CMS-1785-F-Code-Descriptions/icd10cm_codes_2024.txt"),
   fwf_cols(code = c(1, 7), description = c(9, NA)),
   col_types = "cc"
 ) %>%
@@ -148,11 +154,11 @@ top10 %>%
   setNames(c("ICD Code", "Description", "N", "\\% of Claims")) %>%
   theme_striped() %>%
   theme_latex(resize_width = 1, resize_direction = "down") %>%
-  save_tt("C:/Users/emilk/deathstar/output/tables/top10_icd_codes.tex", overwrite = TRUE)
+  save_tt(file.path(paths$output_dir, "tables/top10_icd_codes.tex"), overwrite = TRUE)
 
 # ── 4. Claims per 100k over time ──────────────────────────────────────────────
 
-panel <- read_parquet("C:/Users/emilk/deathstar/processed_data/clean/claimsczpanel.parquet")
+panel <- read_parquet(file.path(paths$clean_dir, "claimsczpanel.parquet"))
 
 monthly_avg <- panel %>%
   filter(year >= 2010, Bill.Selection.Date < as.Date("2024-02-01"), !is.na(claims_per_100k)) %>%
@@ -180,7 +186,7 @@ ggplot(monthly_avg, aes(x = date, y = avg_claims_per_100k)) +
     panel.grid.minor = element_blank()
   )
 
-ggsave("C:/Users/emilk/deathstar/output/figures/claims_per_100k_overtime.png",
+ggsave(file.path(paths$output_dir, "figures/claims_per_100k_overtime.png"),
        width = 10, height = 6, dpi = 300)
 
 # ── 5. Seasonal distribution of claims ───────────────────────────────────────
@@ -215,5 +221,5 @@ ggplot(seasonal, aes(x = month, y = avg_daily)) +
     panel.grid.major.x = element_blank()
   )
 
-ggsave("C:/Users/emilk/deathstar/output/figures/claims_seasonal.png",
+ggsave(file.path(paths$output_dir, "figures/claims_seasonal.png"),
        width = 10, height = 6, dpi = 300)

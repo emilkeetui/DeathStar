@@ -9,6 +9,12 @@
 #   - Spatial map of mean annual temperature by CZ
 # ============================================================
 
+# Locate the repo root and load this person's data paths (config/paths.yaml)
+.root <- normalizePath(getwd(), "/")
+while (!file.exists(file.path(.root, "config/paths_template.yaml")) &&
+       dirname(.root) != .root) .root <- dirname(.root)
+source(file.path(.root, "DeathStar/utils/project_paths.R"))
+
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
@@ -23,7 +29,7 @@ suppressPackageStartupMessages({
   library(fs)
 })
 
-cfg        <- yaml::read_yaml("config.yaml")
+cfg        <- load_config()
 PARQUET    <- cfg$output$panel_parquet
 SHP_PATH   <- file.path(cfg$commuting_zones$shp_dir,
                         "tx_commuting_zones_2010.gpkg")
