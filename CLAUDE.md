@@ -52,6 +52,10 @@ DeathStar/ (git root)
   `{intermediate_dir}`, `{clean_dir}`, `{prism_raw_dir}`, `{prism800_dir}`,
   `{output_dir}` placeholders — always load it with `load_config()`, never a
   plain YAML reader. New scripts must use `paths$...` / `load_paths()`.
+  `config/paths.yaml` is optional: without it, the loaders fall back to Box
+  Drive's default `<home>/Box/Death star/Data/{Raw,Intermediate,Clean}`.
+- New scripts start from `DeathStar/analysis/_template.{R,py}`; R users open
+  `DeathStar.Rproj` so the working directory is the repo root.
 - **Box** (`Death star/Data/{Raw,Intermediate,Clean}`) is the team's shared
   data copy; Z: is Emil's working copy. `DATA.md` is the inventory and change
   log; `DeathStar/utils/sync_to_box.ps1` pushes Z: → Box (dry run by default).

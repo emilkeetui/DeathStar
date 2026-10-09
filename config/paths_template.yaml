@@ -1,8 +1,15 @@
 # ============================================================
 # paths_template.yaml — where YOUR copy of the project data lives
 #
-# Setup: copy this file to config/paths.yaml (same folder) and edit the
-# paths. config/paths.yaml is gitignored, so each person keeps their own.
+# MOST PEOPLE DON'T NEED THIS FILE. If Box Drive is installed in its default
+# place (C:/Users/<you>/Box on Windows, ~/Library/CloudStorage/Box-Box on a
+# Mac), the code finds "Box/Death star/Data" by itself.
+#
+# You need it only if your data is somewhere else (another drive, a server,
+# a non-default Box location) or you use the optional settings below. Then:
+# copy this file to config/paths.yaml (same folder) and edit the paths.
+# config/paths.yaml is gitignored, so each person keeps their own; any
+# required key you leave out falls back to the Box Drive default.
 #
 # Every script reads data through these keys, never through a hardcoded
 # drive letter, so the same code runs whether your data is on the Z: drive,

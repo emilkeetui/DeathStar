@@ -41,3 +41,7 @@ writing/*.blg
 writing/*.synctex.gz
 writing/*.fls
 writing/*.fdb_latexmk
+
+# Output of the starter templates in DeathStar/analysis/_template.{R,py}
+output/figures/template_example.*
+output/tables/template_example.*
