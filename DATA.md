@@ -23,6 +23,8 @@ Paths below are relative to the folder named by each key in your
 | `bls_data/` | BLS Quarterly Census of Employment & Wages, all counties | |
 | `commuting-zones-2020.csv` | USDA ERS 2020 commuting zones (county → CZ) | |
 | `admin_boundaries/cb_2024_us_county_500k/` | Census cartographic boundary counties, 2024 | |
+| `txdot/<receipt date>/` | TxDOT DWR workbooks (contract labor, locations, entries), 2010 on. **Not yet in `raw_dir`** -- to be copied by the user; read by `build/txdot_convert.R` (not yet written) | The July 2026 entries file was incomplete; the September 2026 re-request replaces it |
+| `ordinances/Anti-deathstar_ordinances.xlsx` | Hand-built table of the Austin, Dallas and San Antonio ordinances (dates, scope, text, sources). **Not yet in `raw_dir`**; no code reads it yet | Source for exact ordinance dates |
 | `icd9 and icd10/` | CMS ICD-9 (2015) and ICD-10-CM (FY24) code descriptions | |
 | `admin_boundaries/ZIP_COUNTY_032020.xlsx` | HUD USPS ZIP–county crosswalk, Q1 2020 | **Missing on Z: drive** — needed by `build/claimsdata.r` |
 
@@ -59,6 +61,8 @@ Reproducible from scripts; upload only what a teammate needs. Notable files:
 |---|---|
 | `claimsclean.parquet` | `build/claimsdata.r` |
 | `health_visits/visit_counts_long.parquet` | `prism/15_aggregate_health_visits.py` (reads the full TDI files) |
+| `tx_cz_daily_panel_hi.parquet`, `tx_cz_daily_panel_hi.dta` | CZ panel plus Fahrenheit temps, NWS heat index and day of week (`.dta` keeps Stata variable labels) | `build/add_heat_index_cz.R` |
+| `logs/` | Text logs of the RD analysis scripts and package versions | `analysis/*.R`, `figures/*.R` |
 | `cz_shapefiles/`, `county_shapefiles/`, `zcta_shapefiles/`, `city_shapefiles/` | `02`, `02b`, `11`, `30` |
 
 ---
@@ -69,4 +73,5 @@ Newest first. One line per upload: date, file(s), what changed, who.
 
 | Date | File(s) | Change | Who |
 |---|---|---|---|
+| 2026-10-26 | `tx_cz_daily_panel_hi.{parquet,dta}` (intermediate) | New: heat index added to the CZ panel (R port of the co-authors' 0a.do) | EK |
 | 2026-10-06 | — | Inventory created | EK |
