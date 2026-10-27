@@ -75,6 +75,38 @@ users can keep using Stata: see "Working in Stata" in the root README.
 ## Package versions used
 
 R 4.6.1; rdrobust 4.1.1, rddensity 3.0, lpdensity 3.0.1, fixest 0.14.2, haven
-2.5.5. The R outputs have not been compared numerically against a Stata run;
-the port follows the co-authors' `.do` files by reading. `run_san_antonio_rd.R` writes the versions in use to
+2.5.5. `run_san_antonio_rd.R` writes the versions in use to
 `intermediate_dir/logs/run_san_antonio_rd_versions.txt`.
+
+## Verification against Stata (2026-10-27)
+
+The co-authors' `.do` files were run in StataNow 19 MP (rdrobust 11.1.0,
+rddensity 3.0, lpdensity 3.0.1, estout 3.34), in a scratch folder, in two
+versions: `as_written` (only the changes needed to run) and `corrected`
+(defects 3, 4 and 5 fixed as in R). Nothing from that run is committed.
+
+| Check | Result |
+|---|---|
+| Input data: Stata 0a output vs the co-authors' `.dta` (20 variables, 290,080 rows) | identical; no data drift |
+| Heat index (`hi_tmax`, `hi_tmean`, `tmax_f`, `tmean_f`, `dow`), R vs Stata | max abs diff 7e-13; identical NA patterns |
+| Diff-in-disc tables (`rd_diff_in_disc_table`, `diff_in_disc_only`, `rd_diff_in_disc_summary`), 4 outcomes | identical to 3 decimals (max diff 0) |
+| Console-only regressions (bandwidth loop, quadratic, FE, placebos), 4 outcomes | match to the six digits the R log prints |
+| rdrobust (tau, robust SE, robust p, h, N), 8 specifications x 4 outcomes | N identical; other values within 6.4e-6 relative (largest on a near-zero tau) |
+| Defects 1, 2, 6, 7, 8, 9 | checked by file list and figure titles, not numerically |
+
+The rdrobust agreement is about 1e-6 to 1e-5, not machine precision. R uses
+CRAN rdrobust 4.1.1 and Stata the SSC 11.1.0; CRAN has no newer release, so
+the remaining difference is not something we can remove here.
+
+Effect of the corrections on `rd.do` (visits_inst_fac; Stata, `as_written` vs
+`corrected`): the "Main" row went from tau = 0.010 (the pre-window fit) to
+5.155 (the post-period fit); the half and double bandwidth checks went from
+h = 10.1 / 40.5 (half and double of the pre-window h of 20.2) to 7.9 / 31.6;
+the cutoff-100 placebo failed with r(125) before and runs now. The
+2023-08-31 filter in `rd.do` (defect 3) selected no observations as written,
+so there is no "before" for it.
+
+Figures: the file set has no blank or duplicate names. A side-by-side of
+`rd_plot_visits_inst_fac_post.png` with the co-authors' version shows the same
+bins, the same order-4 fit and the same jump at 95; differences are styling,
+the red cutoff line, the descriptive y-label and the period in the title.
