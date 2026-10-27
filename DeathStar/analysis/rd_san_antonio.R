@@ -67,7 +67,7 @@ print(summary(bal))
 
 # ── Per-outcome plots and estimates ─────────────────────────────────────────
 spec_labels <- c(
-  main     = "Main (post)",
+  main     = "Main (after 2023-08-31, HB 2127 period)",
   pre      = "Pre-window (2021-01-01 to 2023-08-30), p=1, MSE-opt h",
   quad     = "Quadratic (p=2)",
   half     = "Half bandwidth",
@@ -94,11 +94,13 @@ for (o in outcomes) {
     keep <- samples[[s]]
     ys <- y[keep]; xs <- d$hi_tmax[keep]
     save_fig(rd_raw_gg(ys, xs, hi_cutoff,
-                       paste0("Raw data: ", o, " vs. heat index"),
+                       paste0("Raw data: ", o, " vs. heat index",
+                              if (s == "post") paste0(", ", period_label) else ", full sample"),
                        "Heat index", outcome_labels[[o]]),
              paste0("rd_raw_", o, suffix[[s]], ".png"))
     save_fig(rd_plot_gg(ys, xs, hi_cutoff, p = 4,
-                        title = paste0("RD plot: ", o, " vs. heat index"),
+                        title = paste0("RD plot: ", o, " vs. heat index",
+                                       if (s == "post") paste0(", ", period_label) else ", full sample"),
                         xlab = "Heat index", ylab = outcome_labels[[o]]),
              paste0("rd_plot_", o, suffix[[s]], ".png"))
   }

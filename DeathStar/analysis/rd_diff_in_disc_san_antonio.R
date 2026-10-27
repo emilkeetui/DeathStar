@@ -1,7 +1,7 @@
 # ============================================================
 # Script: rd_diff_in_disc_san_antonio.R
 # Purpose: Difference-in-discontinuities at heat index 95 for the San Antonio
-#          CZ, before vs. after the 2023-08-31 ordinance. R port of the
+#          CZ, before vs. after 2023-08-31 (the period after is the HB 2127 period). R port of the
 #          co-authors' rd_diff_in_disc.do.
 # Inputs:  intermediate_dir/tx_cz_daily_panel_hi.parquet
 #            (build/add_heat_index_cz.R)
@@ -76,13 +76,14 @@ show <- function(label, fit) {
   print(summary(fit))
 }
 
-coef_labels_full <- c(treat = "Discontinuity, post 0 (baseline)",
-                      post = "Level diff., post 1 vs 0",
-                      treat_post = "Diff-in-Disc (treat \\# post)")
+coef_labels_full <- c(treat = "Discontinuity, before 2023-08-31 (baseline)",
+                      post = "Level diff., after vs before 2023-08-31",
+                      treat_post = "Change in discontinuity, after vs before 2023-08-31")
 model_titles <- c("Main (bw=15)", "bw=5", "bw=10", "bw=20", "Quadratic (bw=15)",
                   "+ Month/DOW FE", "Alt pre-period")
 table_notes <- c("Robust standard errors in parentheses. * p<0.10, ** p<0.05, *** p<0.01.",
-                 "Running variable: heat index minus 95. post: pre/post Aug 31, 2023.")
+                 "Running variable: heat index minus 95. post: before vs after Aug 31, 2023.",
+                 "HB 2127 pre-empted the San Antonio ordinance on Sept 1, 2023, so the after period is a post-repeal period. The estimate compares periods; it is not an ordinance effect.")
 
 write_etable <- function(models, keep, dict, path) {
   tex <- etable(models, tex = TRUE, keep = keep, dict = dict,
@@ -111,11 +112,11 @@ for (o in outcomes) {
 
   # ── 1. Graphical diagnostics ───────────────────────────────────────────────
   save_fig(rd_plot_gg(b$y[pre_idx], run[pre_idx], 0, p = 1,
-                      title = "RD Plot — Before Aug 31, 2023 (Pre-Ordinance)",
+                      title = "RD Plot — Before 2023-08-31",
                       xlab = "Heat index - 95", ylab = outcome_labels[[o]]),
            paste0("rddid_plot_", o, "_pre.png"))
   save_fig(rd_plot_gg(b$y[post_idx], run[post_idx], 0, p = 1,
-                      title = "RD Plot — On/After Aug 31, 2023 (Post-Ordinance)",
+                      title = paste("RD Plot —", period_label),
                       xlab = "Heat index - 95", ylab = outcome_labels[[o]]),
            paste0("rddid_plot_", o, "_post.png"))
 
@@ -196,11 +197,11 @@ for (o in outcomes) {
 
   wb <- createWorkbook()
   addWorksheet(wb, "Sheet1")
-  writeData(wb, "Sheet1", t(c("post", "RD Estimate (tau)", "SE", "95% CI Low", "95% CI High")),
+  writeData(wb, "Sheet1", t(c("period", "RD Estimate (tau)", "SE", "95% CI Low", "95% CI High")),
             startRow = 1, colNames = FALSE)
-  writeData(wb, "Sheet1", t(c("post 0 (baseline)", tau0, se0)), startRow = 2, colNames = FALSE)
-  writeData(wb, "Sheet1", t(c("post 1 (comparison)", tau1, se1)), startRow = 3, colNames = FALSE)
-  writeData(wb, "Sheet1", data.frame("Diff-in-Disc (naive)", diff, se_diff, ci_lo, ci_hi),
+  writeData(wb, "Sheet1", t(c("Before 2023-08-31 (baseline)", tau0, se0)), startRow = 2, colNames = FALSE)
+  writeData(wb, "Sheet1", t(c("After 2023-08-31, HB 2127 period (comparison)", tau1, se1)), startRow = 3, colNames = FALSE)
+  writeData(wb, "Sheet1", data.frame("Change in discontinuity (naive)", diff, se_diff, ci_lo, ci_hi),
             startRow = 4, colNames = FALSE)
   writeData(wb, "Sheet1", "See Section 3 pooled regression for the statistically preferred", startCol = 1, startRow = 6)
   writeData(wb, "Sheet1", "diff-in-disc estimate and standard error (treat_post coefficient).", startCol = 1, startRow = 7)
@@ -210,13 +211,14 @@ for (o in outcomes) {
   writeLines(c(
     "\\begin{tabular}{lccc}",
     "\\toprule",
-    "post & RD Estimate ($\\tau$) & SE & 95\\% CI \\\\",
+    "Period & RD Estimate ($\\tau$) & SE & 95\\% CI \\\\",
     "\\midrule",
-    paste0("Group 0 (baseline) & ", f3(tau0), " & ", f3(se0), " & -- \\\\"),
-    paste0("Group 1 (comparison) & ", f3(tau1), " & ", f3(se1), " & -- \\\\"),
-    paste0("Diff-in-Disc (naive) & ", f3(diff), " & ", f3(se_diff),
+    paste0("Before 2023-08-31 (baseline) & ", f3(tau0), " & ", f3(se0), " & -- \\\\"),
+    paste0("After 2023-08-31, HB 2127 period & ", f3(tau1), " & ", f3(se1), " & -- \\\\"),
+    paste0("Change in discontinuity (naive) & ", f3(diff), " & ", f3(se_diff),
            " & [", f3(ci_lo), ", ", f3(ci_hi), "] \\\\"),
     "\\bottomrule",
+    "\\multicolumn{4}{p{0.9\\textwidth}}{\\footnotesize Compares periods; HB 2127 pre-empted the ordinance on 2023-09-01, so this is not an ordinance effect.} \\\\",
     "\\end{tabular}"
   ), paste0(tbl("rd_diff_in_disc_summary"), ".tex"))
 }

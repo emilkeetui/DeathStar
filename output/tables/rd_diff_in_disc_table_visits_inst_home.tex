@@ -2,23 +2,24 @@
 \centering
 \begin{tabular}{lccccccc}
    \tabularnewline \midrule \midrule
-                                    & Main (bw=15)    & bw=5            & bw=10           & bw=20           & Quadratic (bw=15) & + Month/DOW FE  & Alt pre-period \\   
-   Model:                           & (1)             & (2)             & (3)             & (4)             & (5)               & (6)             & (7)\\  
+                                                       & Main (bw=15)    & bw=5            & bw=10           & bw=20           & Quadratic (bw=15) & + Month/DOW FE  & Alt pre-period \\   
+   Model:                                              & (1)             & (2)             & (3)             & (4)             & (5)               & (6)             & (7)\\  
    \midrule
    \emph{Variables}\\
-   Discontinuity, post 0 (baseline) & 0.256           & 2.776           & -0.206          & -0.063          & -0.736            & -1.592          & 3.094\\   
-                                    & (1.802)         & (3.125)         & (2.226)         & (1.518)         & (2.740)           & (1.054)         & (2.630)\\   
-   Level diff., post 1 vs 0         & -14.473$^{***}$ & -14.607$^{***}$ & -16.565$^{***}$ & -14.635$^{***}$ & -16.682$^{***}$   & -10.550$^{***}$ & -10.305$^{***}$\\   
-                                    & (2.993)         & (4.989)         & (3.517)         & (2.441)         & (4.394)           & (2.144)         & (3.273)\\   
-   Diff-in-Disc (treat \# post)     & 5.497           & 3.386           & 7.572           & 7.547$^{**}$    & 8.899             & 2.188           & 2.659\\   
-                                    & (4.042)         & (6.581)         & (4.660)         & (3.396)         & (5.814)           & (2.785)         & (4.479)\\   
+   Discontinuity, before 2023-08-31 (baseline)         & 0.256           & 2.776           & -0.206          & -0.063          & -0.736            & -1.592          & 3.094\\   
+                                                       & (1.802)         & (3.125)         & (2.226)         & (1.518)         & (2.740)           & (1.054)         & (2.630)\\   
+   Level diff., after vs before 2023-08-31             & -14.473$^{***}$ & -14.607$^{***}$ & -16.565$^{***}$ & -14.635$^{***}$ & -16.682$^{***}$   & -10.550$^{***}$ & -10.305$^{***}$\\   
+                                                       & (2.993)         & (4.989)         & (3.517)         & (2.441)         & (4.394)           & (2.144)         & (3.273)\\   
+   Change in discontinuity, after vs before 2023-08-31 & 5.497           & 3.386           & 7.572           & 7.547$^{**}$    & 8.899             & 2.188           & 2.659\\   
+                                                       & (4.042)         & (6.581)         & (4.660)         & (3.396)         & (5.814)           & (2.785)         & (4.479)\\   
    \midrule
    \emph{Fit statistics}\\
-   Observations                     & 2092           & 697             & 1402           & 2990           & 2092             & 2092           & 1012\\  
+   Observations                                        & 2092           & 697             & 1402           & 2990           & 2092             & 2092           & 1012\\  
    \midrule \midrule
 \end{tabular}
  
 \par \raggedright 
 Robust standard errors in parentheses. * p<0.10, ** p<0.05, *** p<0.01.\\
-Running variable: heat index minus 95. post: pre/post Aug 31, 2023.
+Running variable: heat index minus 95. post: before vs after Aug 31, 2023.\\
+HB 2127 pre-empted the San Antonio ordinance on Sept 1, 2023, so the after period is a post-repeal period. The estimate compares periods; it is not an ordinance effect.
 \par\endgroup

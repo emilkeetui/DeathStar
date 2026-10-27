@@ -15,7 +15,15 @@ library(ggplot2)
 # ── Constants ────────────────────────────────────────────────────────────────
 sa_cz_id         <- "480"                         # San Antonio commuting zone
 hi_cutoff        <- 95                            # ordinance heat-index trigger (F)
+# SA ordinance effective date; HB 2127 pre-empted it the next day, so the period
+# from this date on is the HB 2127 (post-repeal) period, not an ordinance period.
 ordinance_date   <- as.Date("2023-08-31")
+# HB 2127 took effect 2023-09-01. Judge Gamble declared it unconstitutional on
+# 2023-08-30, but the State's appeal stayed that judgment, so no injunction delayed
+# it. Sources: AG statement and Littler / Community Impact / Houston Press coverage,
+# Aug-Sep 2023 (checked 2026-10-27). Texas Legislature Online bill history not consulted.
+hb2127_date      <- as.Date("2023-09-01")
+period_label     <- "after 2023-08-31 (HB 2127 period)"
 pre_window_start <- as.Date("2021-01-01")         # start of the "pre-window" RD
 alt_pre_start    <- as.Date("2018-01-01")         # alternative pre-period: date > 2017-12-31
 outcomes         <- c("visits_inst_home", "visits_inst_fac",

@@ -43,6 +43,19 @@ constants, labels and plot theme). Logs go to `intermediate_dir/logs/`.
    single-year plot was drawn. All fixed.
 8. **Axis labels and cutoff line**: y-axes name the outcome; every RD plot has
    a dashed red cutoff line.
+9. **"Post" is post-repeal, not post-ordinance**: San Antonio's ordinance took
+   effect 2023-08-31 and HB 2127 (effective 2023-09-01; the State's appeal
+   stayed the 2023-08-30 district-court ruling) pre-empted it the next day.
+   The period from 2023-08-31 on is therefore the HB 2127 period. Titles, axis
+   labels and table notes now say "after 2023-08-31 (HB 2127 period)", and the
+   diff-in-disc coefficient is "Change in discontinuity, after vs before
+   2023-08-31"; it compares periods and is not an ordinance effect. File names
+   keep the `_post` suffix so existing Overleaf references still work.
+10. **No control group (design note)**: the RD and diff-in-disc use San Antonio
+    alone, so a change in the heat discontinuity after 2023-08-31 cannot be
+    separated from other changes in TDI billing in late 2023. Treat them as
+    descriptive heat-response evidence; the causal design is the ordinance
+    event studies (Phase 9, not yet implemented).
 
 Sample restrictions are unchanged: visits are missing outside billing coverage
 and are dropped model by model, as in Stata.
