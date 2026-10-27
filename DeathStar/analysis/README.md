@@ -62,6 +62,6 @@ users can keep using Stata: see "Working in Stata" in the root README.
 ## Package versions used
 
 R 4.6.1; rdrobust 4.1.1, rddensity 3.0, lpdensity 3.0.1, fixest 0.14.2, haven
-2.5.5. Stata reference: StataNow 19.5; rdrobust 11.1.0, rddensity 3.0,
-lpdensity 3.0.1. `run_san_antonio_rd.R` writes the versions in use to
+2.5.5. The R outputs have not been compared numerically against a Stata run;
+the port follows the co-authors' `.do` files by reading. `run_san_antonio_rd.R` writes the versions in use to
 `intermediate_dir/logs/run_san_antonio_rd_versions.txt`.
