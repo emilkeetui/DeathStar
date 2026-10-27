@@ -45,3 +45,8 @@ writing/*.fdb_latexmk
 # Output of the starter templates in DeathStar/analysis/_template.{R,py}
 output/figures/template_example.*
 output/tables/template_example.*
+
+# Stata data, graphs and logs (keep Stata logs under $logs, outside the repo)
+*.dta
+*.smcl
+*.gph

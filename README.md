@@ -186,6 +186,30 @@ df = pd.read_parquet(Path(paths["clean_dir"]) / "tx_cz_daily_panel.parquet")
 The pipeline scripts in `prism/` and `figures/` use a longer four-line header
 that also works when run with `Rscript` from any folder. Either header is fine.
 
+### Working in Stata
+
+Stata is supported alongside R and Python (the RD analysis was first written
+in Stata). It follows the same rules as R and Python: no typed paths.
+
+1. **Install the packages once:** `do "DeathStar/utils/stata_packages.do"`
+   (needs Stata 16+ with Python and `pyarrow` for `pq`, which reads the
+   parquet files). SSC can't pin versions: the script prints the installed
+   version of each package, so keep that in your log if you need to compare
+   results across machines.
+2. **Open Stata at your clone:** `cd "<your clone>"` as the first command
+   (Stata has no equivalent of `DeathStar.Rproj` that sets this reliably).
+   The path loader also works from any subfolder of the clone.
+3. **Start from** `DeathStar/analysis/_template.do`. Its first lines are
+   `do "DeathStar/utils/project_paths.do"`, which defines `$clean_dir`,
+   `$intermediate_dir`, `$raw_dir`, `$output_dir` and `$logs`.
+4. **Never type a path:** use `$clean_dir/...`, never `Z:/...` or
+   `~/Box/...`. Check your setup with `do "DeathStar/utils/project_paths.do"`
+   followed by `check_paths`.
+5. **Outputs:** figures and tables go to `$output_dir/figures` and
+   `$output_dir/tables` (the repo's `output/`, read by Overleaf); datasets go
+   to `$intermediate_dir` or `$clean_dir`; logs go to `$logs` (outside the
+   repo). `*.dta`, `*.smcl` and `*.gph` are gitignored.
+
 ---
 
 ## Day to day
