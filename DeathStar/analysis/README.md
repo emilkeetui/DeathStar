@@ -55,10 +55,83 @@ constants, labels and plot theme). Logs go to `intermediate_dir/logs/`.
     alone, so a change in the heat discontinuity after 2023-08-31 cannot be
     separated from other changes in TDI billing in late 2023. Treat them as
     descriptive heat-response evidence; the causal design is the ordinance
-    event studies (Phase 9, not yet implemented).
+    event studies (next section).
 
 Sample restrictions are unchanged: visits are missing outside billing coverage
 and are dropped model by model, as in Stata.
+
+## Ordinance event studies (the causal design)
+
+Scripts: `build/build_es_panel.R` (ZCTA x day panel), `analysis/es_config.R`
+(dates, windows, helpers), `analysis/event_study_ordinances.R` (estimation,
+inference, figures, tables), `figures/es_raw_trends.R` (raw-trend companions).
+All run from `analysis/run_san_antonio_rd.R`. Outputs: `output/figures/es_*`
+and `output/tables/es_*` (`es_{e}_{o}.tex`, `es_{e}_{o}_coefs.csv`).
+Outcomes are bill counts, not visits.
+
+**Events and dates.** Read from `raw_dir/ordinances/Anti-deathstar_ordinances.xlsx`
+(cells in the log): Austin 2010-07-29, Dallas adopted 2015-12-09 and effective
+**2016-01-01** (the "2015" in CLAUDE.md is the adoption year), San Antonio
+2023-08-31. HB 2127 took effect 2023-09-01.
+- Dallas adoption: window -5 to +6 event-years, data to 2023-08-31.
+- Repeal (Austin and Dallas treated): window -12 to +9 event-quarters from
+  2020-09-01. One common date, so no staggered-timing problem.
+- Austin's adoption is **not studied**: its ordinance took effect seven months
+  after the data start, so there is no full pre-year.
+- San Antonio is excluded from the treated and control groups (its ordinance,
+  narrowed to city contractors, was in force for one day before HB 2127). Its
+  ZCTAs appear only in a log-only sanity check.
+
+**Geography.** ZCTA x day. Treatment is fixed at the event date: a ZCTA is
+treated if it intersects the city that day (Dallas 88 ZCTAs in 2016, 89 in
+2023; Austin 54). Annexation would have added 2 more Dallas ZCTAs (75040,
+75054); they are not treated. ZCTAs in a treated city's CZ but outside the
+city are dropped (buffer), as is the whole Austin CZ in the Dallas adoption
+study. Controls: about 1,500 ZCTAs in 46 control CZs (1,509 adoption and 1,508 repeal in
+the panel; 1,453-1,500 and 1,499 with data inside the windows). The 2020 ZCTA
+vintage change adds 47 control ZCTAs from event-year 4 on in the adoption study;
+treated ZCTAs are constant over event time. CZ-grain robustness uses the CZ
+panel (one treated CZ for adoption, two for repeal) and is attenuated.
+
+**Specifications.** ES-1 (level): `fepois(y ~ i(event_time, treated, ref = -1) |
+zcta5 + date)`. ES-2 (heat): adds `i(event_time, treated x hot)` with
+`zcta5^hot + date^hot` fixed effects; `hot` = heat index >= 95 F. Expected
+signs, fixed before running: adoption negative, repeal positive. Robustness:
+`log1p(y)` OLS, and temperature bins (below 80 F is the reference).
+Standard errors are clustered by CZ as required, but there are only 1-2 treated
+clusters, so they are unreliable.
+
+**Inference.** The reliable p-value is randomization inference: the event is
+re-assigned to each control CZ in turn (real treated and buffer ZCTAs
+excluded), the model is re-estimated, and the average post-period coefficient is
+compared with the actual one (grey band = placebo 5th-95th percentile). With 46
+placebo CZs the smallest attainable p is 1/47 = 0.021. RI refits use ZCTA x
+month (x hot) cells with a log(days) offset, for the actual and the placebos
+alike (daily refits would take hours); the level estimate is identical at both
+grains, the heat estimate is close but not identical. The pre-trend Wald test
+uses ZCTA-clustered covariance, because the CZ-clustered covariance of the
+treated coefficients is singular (all treated ZCTAs sit in one or two CZs);
+there is also an RI pre-trend p. `fwildclusterboot` is not on CRAN, so no
+wild-cluster bootstrap was run.
+
+**What the results say (run of 2026-10-27; read before citing).**
+- No post-period average is significant under randomization inference
+  (smallest RI p = 0.23 across all 16 outcome x event combinations).
+- Adoption: the hot-day coefficients are about zero, not negative as
+  pre-specified. Repeal: hot-day point estimates are positive for three of four
+  outcomes, as pre-specified, but RI p is 0.76-1.00.
+- Identification checks do not all pass. The Dallas placebo-date check
+  (fake adoption 3 years early) is clearly non-zero for institutional home-ZIP
+  bills (level, t = 5.1), and several level pre-trend tests reject; professional
+  home-ZIP bills pass the placebo-date check. The institutional adoption
+  estimates should not be read as causal.
+- The hot-day coefficients are erratic in quarters with few hot days (winter)
+  and missing where there are none or no data (professional bills in 2020), and
+  the equal-weight post average is sensitive to them. A seasonal restriction
+  or hot-day-weighted average is a design question for the co-authors.
+- Sanity check: San Antonio, treated in the repeal window, shows a similar
+  positive level shift (0.036 and 0.049), so a common post-2023 shift in
+  billing is plausible; the repeal level estimates cannot be separated from it.
 
 ## Coming from Box `Analysis/`
 
