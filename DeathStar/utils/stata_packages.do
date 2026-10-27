@@ -18,7 +18,7 @@
 * (see `help python` and `help pq`).
 
 * package ; command to test ; installer
-local ssc_pkgs "pq rdrobust rddensity estout reghdfe ftools"
+local ssc_pkgs "pq rdrobust estout reghdfe ftools"
 
 foreach p of local ssc_pkgs {
     capture which `p'
@@ -33,6 +33,20 @@ capture which lpdensity
 if _rc != 0 {
     di as text "Installing lpdensity from GitHub ..."
     net install lpdensity, from("https://raw.githubusercontent.com/nppackages/lpdensity/main/stata") replace
+}
+
+* rddensity's SSC package needs an ancillary file (rddensity_fun.do) that a
+* plain `ssc install` does not copy, so rddensity fails with
+* 'file "rddensity_fun.do" not found'. Install with `all` from inside the PLUS
+* folder so Stata can find it.
+capture findfile rddensity_fun.do
+if _rc != 0 {
+    di as text "Installing rddensity (with ancillary files) from SSC ..."
+    local oldpwd = c(pwd)
+    capture mkdir "`c(sysdir_plus)'r"
+    quietly cd "`c(sysdir_plus)'r"
+    ssc install rddensity, replace all
+    quietly cd "`oldpwd'"
 }
 
 di as text _n "Installed versions:"

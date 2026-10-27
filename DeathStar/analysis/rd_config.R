@@ -85,7 +85,8 @@ rd_plot_gg <- function(y, x, cut, p = 4, title, xlab, ylab) {
   rp <- rdrobust::rdplot(y[ok], x[ok], c = cut, p = p, hide = TRUE)
   bins <- rp$vars_bins
   poly <- rp$vars_poly
-  poly$side <- ifelse(poly$rdplot_x < cut, "l", "r")
+  # left and right fits each run left to right; x resets where the right side starts
+  poly$side <- cumsum(c(0, diff(poly$rdplot_x) <= 0))
   ggplot() +
     geom_point(data = bins, aes(rdplot_mean_x, rdplot_mean_y), colour = "grey30", size = 1.2) +
     geom_line(data = poly, aes(rdplot_x, rdplot_y, group = side), colour = "#1b6ca8", linewidth = 0.8) +

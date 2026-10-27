@@ -35,7 +35,7 @@ heat_index_f <- function(temp_f, rh) {
 
   # Step 3: low-humidity adjustment (subtract) if RH < 13 and 80 <= T <= 112
   low <- !is.na(rh) & !is.na(t) & rh < 13 & t >= 80 & t <= 112
-  adj_low <- ifelse(low, ((13 - rh) / 4) * sqrt((17 - abs(t - 95)) / 17), 0)
+  adj_low <- ifelse(low, ((13 - rh) / 4) * sqrt(pmax(17 - abs(t - 95), 0) / 17), 0)
   full <- full - adj_low
 
   # Step 4: high-humidity adjustment (add) if RH > 85 and 80 <= T <= 87
