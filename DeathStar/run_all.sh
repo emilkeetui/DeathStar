@@ -4,6 +4,8 @@
 # Rebuilds everything from raw data to the San Antonio RD outputs, in order:
 #   run_pipeline.sh (01-06) -> run_zcta_pipeline.sh (10-17) -> 18, 19
 #   -> 30-34 (city geographies and indicators) -> run_san_antonio_rd.R
+#   (San Antonio RD, then the ordinance event studies; needs
+#   raw_dir/ordinances/Anti-deathstar_ordinances.xlsx)
 # Run from the DeathStar/ code folder (the one containing this file):
 #   bash run_all.sh
 #
@@ -55,7 +57,7 @@ if [ "$START_STAGE" -le 30 ]; then
 fi
 
 if [ "$START_STAGE" -le 40 ]; then
-  log "▶ Stage 40: San Antonio RD analysis (R)"
+  log "▶ Stage 40: San Antonio RD analysis and ordinance event studies (R)"
   (cd "$HERE/.." && "$RSCRIPT" DeathStar/analysis/run_san_antonio_rd.R) 2>&1 | tee -a "$LOGFILE"
 fi
 
