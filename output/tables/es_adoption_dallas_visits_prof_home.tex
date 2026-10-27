@@ -1,0 +1,14 @@
+\begin{tabular}{lcccc}
+\toprule
+ & Level (Poisson) & Hot-day change (Poisson) & Level, log(1+y) OLS & Level, CZ grain \\
+\midrule
+Post-period average & 0.023 (0.011) & 0.001 (0.003) & 0.011 (0.004) & 0.047 (0.011) \\
+Pre-trend Wald p (ZCTA-clustered) & 0.000 & 0.684 & 0.000 & NA \\
+Pre-trend randomization-inference p & 0.809 & 0.957 & NA & NA \\
+Randomization-inference p & 0.830 & 0.915 & NA & NA \\
+Observations & 7163126 & 7148140 & 7172856 & 217375 \\
+Treated ZCTAs / CZs & 88 & 88 & 88 & 1 \\
+Control ZCTAs / CZs & 1509 & 1509 & 1509 & 46 \\
+\bottomrule
+\multicolumn{5}{p{0.95\textwidth}}{\footnotesize Event study: Dallas ordinance (2016-01-01), Professional bills, by worker home ZIP. Post-period average of event-time coefficients (cluster-robust SE by commuting zone in parentheses); the hot-day column is the treated x hot-day coefficients. Reference period -1. Few treated clusters: the randomization-inference p (placebo event assigned to each control CZ, month grain) is the reliable one; its smallest attainable value is about 1/(1 + number of control CZs).} \\
+\end{tabular}

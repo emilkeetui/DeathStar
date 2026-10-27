@@ -1,0 +1,14 @@
+\begin{tabular}{lcccc}
+\toprule
+ & Level (Poisson) & Hot-day change (Poisson) & Level, log(1+y) OLS & Level, CZ grain \\
+\midrule
+Post-period average & 0.005 (0.025) & 0.145 (0.051) & 0.010 (0.013) & 0.024 (0.022) \\
+Pre-trend Wald p (ZCTA-clustered) & 0.017 & 0.575 & 0.000 & NA \\
+Pre-trend randomization-inference p & 0.979 & 0.596 & NA & NA \\
+Randomization-inference p & 0.936 & 1.000 & NA & NA \\
+Observations & 2925276 & 2795108 & 3123084 & 91296 \\
+Treated ZCTAs / CZs & 143 & 143 & 143 & 2 \\
+Control ZCTAs / CZs & 1499 & 1499 & 1499 & 46 \\
+\bottomrule
+\multicolumn{5}{p{0.95\textwidth}}{\footnotesize Event study: HB 2127 repeal (2023-09-01), Professional bills, by facility ZIP. Post-period average of event-time coefficients (cluster-robust SE by commuting zone in parentheses); the hot-day column is the treated x hot-day coefficients. Reference period -1. Few treated clusters: the randomization-inference p (placebo event assigned to each control CZ, month grain) is the reliable one; its smallest attainable value is about 1/(1 + number of control CZs).} \\
+\end{tabular}
