@@ -18,7 +18,13 @@ cran_packages <- c(
   "fs",             # File system operations
   "arrow",          # Parquet read/write (build/ and figures/ scripts)
   "readxl",         # Excel crosswalks (build/claimsdata.r)
-  "tinytable"       # LaTeX tables (figures/ scripts)
+  "tinytable",      # LaTeX tables (figures/ scripts)
+  "haven",          # Stata .dta export (build/add_heat_index_cz.R)
+  "fixest",         # Regressions, etable (analysis/)
+  "openxlsx",       # xlsx summary tables (analysis/)
+  "rdrobust",       # Regression discontinuity (analysis/rd_*.R)
+  "rddensity",      # RD density tests
+  "lpdensity"       # Local polynomial density (rddensity dependency)
 )
 
 install_if_missing <- function(pkg) {
