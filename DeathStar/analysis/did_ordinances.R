@@ -33,6 +33,9 @@
 #   did_outcomes_run  subset of did_outcomes
 #   did_versions_run  subset of c("level", "heat")
 #   did_models_run    subset of c("es_month", "es_quarter", "did")
+#   did_heat_es       FALSE (default): heat version runs the DiD only. The heat
+#                     event study is not identified when the reference month has
+#                     no treated days in a bin (plan section 11.1)
 #   did_sample_frac   fraction of control ZCTAs to keep (smoke tests only)
 #   did_output_dir    write figures/tables here instead of output/
 #   did_log_name      log file name (default "did_ordinances")
@@ -49,6 +52,7 @@ if (exists("did_output_dir")) paths$output_dir <- did_output_dir
 if (!exists("did_mode"))         did_mode <- "run"
 if (!exists("did_ri"))           did_ri <- TRUE
 if (!exists("did_log_name"))     did_log_name <- "did_ordinances"
+if (!exists("did_heat_es"))      did_heat_es <- FALSE   # heat event studies deferred (plan section 11)
 if (!exists("did_bench_frac"))   did_bench_frac <- 0.01
 did_seed <- 20261208
 
@@ -403,6 +407,9 @@ for (e in did_designs_run) {
           t0 <- Sys.time(); cells <- collapse_cells(dv, v == "heat"); cat("Cells:", nrow(cells), "(", round(difftime(Sys.time(), t0, units = "secs")), "s )\n")
         }
         for (m in did_models_run) {
+          # Heat event studies are deferred (plan section 11): the reference period has no
+          # treated days in some temperature bins, so those coefficients are not identified
+          if (v == "heat" && m != "did" && !did_heat_es) next
           key <- paste(e, smp, o, v, m)
           t0 <- Sys.time()
           dv$event_time <- dv[[if (m == "es_quarter") "event_time_q" else "event_time_m"]]
@@ -492,14 +499,17 @@ for (fam in names(families)) for (v in did_versions_run) {
     rows[[length(rows) + 1]] <- list(label = "DiD coefficient (treated x post)", cells = mk("did", paste0("did_", bk$key), "est"))
     rows[[length(rows) + 1]] <- list(label = "  percent change", cells = mk("did", paste0("did_", bk$key), "pct"))
     rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("did", paste0("did_", bk$key), "ri"))
-    rows[[length(rows) + 1]] <- list(label = "Event study, monthly: post average", cells = mk("es_month", paste0("post_", bk$key), "est"))
-    rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("es_month", paste0("post_", bk$key), "ri"))
-    rows[[length(rows) + 1]] <- list(label = "  pre-trend Wald p (ZCTA-clustered)", cells = mk("es_month", paste0("pre_", bk$key), "wald"))
-    rows[[length(rows) + 1]] <- list(label = "  pre-trend randomization-inference p", cells = mk("es_month", paste0("pre_", bk$key), "ri"))
-    rows[[length(rows) + 1]] <- list(label = "Event study, quarterly: post average", cells = mk("es_quarter", paste0("post_", bk$key), "est"))
-    rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("es_quarter", paste0("post_", bk$key), "ri"))
+    if (v == "level" || did_heat_es) {     # heat event studies are deferred (plan section 11)
+      rows[[length(rows) + 1]] <- list(label = "Event study, monthly: post average", cells = mk("es_month", paste0("post_", bk$key), "est"))
+      rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("es_month", paste0("post_", bk$key), "ri"))
+      rows[[length(rows) + 1]] <- list(label = "  pre-trend Wald p (ZCTA-clustered)", cells = mk("es_month", paste0("pre_", bk$key), "wald"))
+      rows[[length(rows) + 1]] <- list(label = "  pre-trend randomization-inference p", cells = mk("es_month", paste0("pre_", bk$key), "ri"))
+      rows[[length(rows) + 1]] <- list(label = "Event study, quarterly: post average", cells = mk("es_quarter", paste0("post_", bk$key), "est"))
+      rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("es_quarter", paste0("post_", bk$key), "ri"))
+    }
   }
-  nfun <- function(fun) cell_for(function(e, s, o) { r <- get_res(e, s, o, v, did_models_run[1]); if (is.null(r)) "" else fun(r) })
+  # Sample sizes come from the DiD result: it exists for both versions, with the same sample
+  nfun <- function(fun) cell_for(function(e, s, o) { r <- get_res(e, s, o, v, "did"); if (is.null(r)) "" else fun(r) })
   rows[[length(rows) + 1]] <- list(label = "Observations (ZCTA-days)", cells = nfun(function(r) format(r$n, big.mark = "")))
   rows[[length(rows) + 1]] <- list(label = "Treated ZCTAs / CZs", cells = nfun(function(r) paste0(r$nu[["treated"]], " / ", r$nz[["treated"]])))
   rows[[length(rows) + 1]] <- list(label = "Control ZCTAs / CZs", cells = nfun(function(r) paste0(r$nu[["control"]], " / ", r$nz[["control"]])))
@@ -508,8 +518,9 @@ for (fam in names(families)) for (v in did_versions_run) {
       "HB 2127 repeal (2023-09-01), window 2016-01-01 to 2026-02-20; the San Antonio columns are a falsification check, expected to be about zero. ",
     "Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects", if (v == "heat") " by temperature bin (ZCTA x bin, date x bin)" else "", ". ",
     "Estimates are on a log scale; SE clustered by commuting zone in parentheses. ",
-    "Event-study post averages weight the post-period coefficients by treated ZCTA-days; event-time ends are pooled at 36 months (12 quarters). ",
+    if (v == "level" || did_heat_es) "Event-study post averages weight the post-period coefficients by treated ZCTA-days; event-time ends are pooled at 36 months (12 quarters). " else "",
     if (v == "heat") "Hot-day rows are the extra effect on days in that bin relative to days below 80 F. " else "",
+    if (v == "heat" && !did_heat_es) "The heat event study is deferred: the reference month has no treated days in some temperature bins (PLAN_did_ordinances.md, section 11.1). " else "",
     "Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. ",
     "Expected signs: ", if (fam == "dallas") "negative." else "positive for Dallas and Austin, about zero for San Antonio.")
   safe_write(file.path(tbl_dir, paste0("did_", fam, "_", v, ".tex")), function(p) write_did_tex(p, col_labels, rows, cap, groups))

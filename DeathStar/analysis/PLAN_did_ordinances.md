@@ -425,3 +425,145 @@ Run in this order. Stop and report to the user at each **STOP**.
 8. No other robustness checks for now: no `log1p` OLS and no placebo date.
 9. The San Antonio falsification check in design B is kept and reported in
    the tables.
+
+## 11. Run 1 scope: level fits and DiD only (decided 2026-12-08)
+
+The heat event study (section 4.4, event-study part) is **deferred**. Every
+other part of the plan is unchanged: windows, groups, samples, outcomes,
+monthly and quarterly event time with ends pooled at 36 months (12 quarters),
+and randomization inference.
+
+### 11.1 Why the heat event study is deferred
+
+- **No support in the reference period for some bins.** Summer months have
+  no days below 80 F, and winter months have no days at 90 F or above, so the
+  reference period has no treated observations in some bins:
+  - Dallas, month -1 (December 2015): 90-95, 95-100 and 100+ bins.
+  - Repeal, month -1 (August 2023): below-80 bin.
+  - Quarterly event time has the same problem in some bins.
+- **Consequence.** That bin's coefficients are only identified up to an
+  arbitrary constant, and the interaction coefficients inherit it. The 3%
+  smoke test gave offsetting estimates of about +9 and -10 in the repeal
+  quarterly heat fit.
+- **Run time.** The heat event-study refits were about 22 of the 30
+  benchmark hours.
+- **Options for later:**
+  - per-bin series with annual event time;
+  - per-bin series, monthly, normalised to each bin's pre-period average;
+  - heat DiD only.
+
+  Annual event time has thin post-period support for the repeal: two summers.
+
+### 11.2 Fits in run 1
+
+| Version | Monthly event study | Quarterly event study | DiD |
+|---|---|---|---|
+| Level | yes | yes | yes |
+| Heat | no | no | yes |
+
+- **Fits:** 3 treatment groups x 2 outcomes x 2 samples = 12 combinations,
+  each with 4 fits. That is 48 daily fits, each with 46 placebo refits at the
+  month grain.
+- **The heat DiD needs no event time.** Its coefficients (`treat_post` and
+  `treat_post x tbin_k`) are identified wherever both treated and control
+  ZCTAs have days in a bin before and after the event. That holds for every
+  bin in both designs.
+
+### 11.3 Code changes
+
+1. **`did_ordinances.R`:**
+   - Add a switch `did_heat_es` (default `FALSE`). When it is `FALSE`, heat
+     fits run only for `did`, and the heat cells are collapsed only for the
+     heat DiD's randomization inference.
+   - Where to add the switch: at the top of the
+     `for (m in did_models_run)` loop, add
+     `if (v == "heat" && m != "did" && !did_heat_es) next`.
+   - Heat tables (`did_{dallas,repeal}_heat.tex`) report only the DiD rows:
+     below 80 F, 95-100 F and 100+ F, each with the estimate (SE), percent
+     change and randomization-inference p. In the `blocks` loop, add the
+     event-study rows only when `v == "level" || did_heat_es`.
+   - **Fix the N rows.** `nfun()` takes the Observations and Treated/Control
+     rows from `did_models_run[1]` (`es_month`). Heat has no `es_month`
+     result, so those rows would be blank. Use the `"did"` result instead; it
+     exists for both versions and has the same sample.
+   - **Heat caption.** Drop the sentence about event-study post averages and
+     pooled ends. Add: "The heat event study is deferred: the reference month
+     has no treated days in some temperature bins (PLAN_did_ordinances.md,
+     section 11.1)."
+   - Leave the heat event-study code in place, behind the switch.
+2. **`analysis/README.md`:** say that run 1 has no heat event study, with a
+   pointer to this section.
+
+### 11.4 Expected outputs
+
+| Output | Count |
+|---|---|
+| `did_es_{dallas,repeal,repeal_sa}_level_{inst_home,inst_fac}_{month,quarter}[_nosub].png` | 24 figures |
+| Matching `_coefs.csv` files | 24 |
+| `did_{dallas,repeal}_level.tex`, `did_{dallas,repeal}_heat.tex` | 4 tables |
+| `intermediate_dir/logs/did_ordinances.log` | 1 log |
+
+No `did_es_*_heat_*` files are written.
+
+### 11.5 Cost (from the 1% benchmark, scaled linearly by rows)
+
+| Design | Per combination | Combinations | Total |
+|---|---|---|---|
+| Dallas | about 19.5 min | 4 | about 78 min |
+| Repeal and San Antonio | about 12 min | 8 | about 96 min |
+| **All** | | | **about 3 hours** |
+
+- Most of the time goes to the daily level event-study fits (Dallas about
+  3 min each) and their 46 refits each.
+- Peak memory in the benchmark was 7.7 GB. The full panel needs more, so
+  check that free RAM is above about 16 GB before starting.
+- This exceeds the 10-minute rule, so the user approves before step 3 of
+  section 11.6.
+
+### 11.6 Steps and stop points
+
+1. **Make the section 11.3 changes and smoke test** at 3% of controls, all
+   three treatment groups, both samples, one outcome, writing to the
+   scratchpad (`did_output_dir`, `did_log_name`). Check:
+   - no `did_es_*_heat_*` files are written, and the log shows no heat
+     `es_month` or `es_quarter` fits;
+   - the heat tables have only DiD rows, and their Observations and
+     Treated/Control rows are filled in;
+   - the level figures' two-line subtitles are not cut off (open one PNG);
+   - the level tables have no empty cells.
+2. **Commit** on `did-ordinances`.
+3. **STOP: user approval** for the full run (about 3 hours). Then:
+   - **Memory check:** in PowerShell, run
+     `(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB`
+     (GB free). If it is below 16, **STOP** and report.
+   - **Existing outputs:** if any `output/figures/did_es_*` or
+     `output/tables/did_*` file exists, **STOP** and ask (CLAUDE.md). The
+     script skips existing files unless `did_overwrite` is set.
+   - **Run:** from the repo root, with the Bash tool's
+     `run_in_background: true`:
+
+     ```bash
+     "/c/Program Files/R/R-4.6.1/bin/Rscript.exe" DeathStar/analysis/did_ordinances.R > "<scratchpad>/did_full.out" 2>&1
+     ```
+
+     Wait for the completion notification; do not poll. Progress is in
+     `intermediate_dir/logs/did_ordinances.log`. If the run fails, read the
+     end of `did_full.out` and the log, fix only a clear code error, re-run
+     only what failed (use the `did_designs_run` / `did_samples_run`
+     switches), and report what was fixed.
+4. **Checks** (replacing section 8 step 4 for this run):
+   - all 24 figures, 24 coefficient CSVs and 4 tables exist;
+   - no empty table cells. "--" (unidentified estimate) and "NA" p values
+     are allowed only if the log explains them; list each one in the report;
+   - each design's log shows 46 placebo refits (smaller counts mean refits
+     failed);
+   - monthly and quarterly level post averages agree: the difference is
+     less than twice the larger of their SEs. Do **not** require the same
+     sign; near-zero estimates can differ in sign by chance.
+
+   If any check fails, **STOP** and report.
+5. **Report** the results against the expected signs (section 7.2), with
+   the San Antonio column read as the falsification check. Do not change the
+   specification after seeing the results.
+6. **Commit** the outputs. Open a pull request to `main` only when the user
+   asks.

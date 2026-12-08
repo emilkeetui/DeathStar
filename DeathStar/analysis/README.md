@@ -150,9 +150,12 @@ tables). Both are steps of `run_san_antonio_rd.R`. `did_ordinances.R` is slow
   (1,506). San Antonio's 69 city ZCTAs are a falsification group for the repeal.
 - **Models:** Poisson, ZCTA and date fixed effects, SE clustered by CZ.
   Regular DiD (treated x post) and monthly event studies (ends pooled at
-  36 months), with quarterly event studies as robustness; each as a level
-  version and a heat version (temperature bins, ZCTA x bin and date x bin fixed
-  effects). Institutional bills only (professional bills are missing in 2020).
+  36 months), with quarterly event studies as robustness, as a level version;
+  plus a heat version (temperature bins, ZCTA x bin and date x bin fixed
+  effects) that is a DiD only. The heat event study is deferred (the reference
+  month has no treated days in some bins; plan section 11.1) and is behind the
+  `did_heat_es` switch. Institutional bills only (professional bills are
+  missing in 2020).
 - **Inference:** randomization inference over the 46 control CZs, month grain.
 - **Outputs:** `output/figures/did_es_*`, `output/tables/did_es_*_coefs.csv`
   and `output/tables/did_{dallas,repeal}_{level,heat}.tex`.
