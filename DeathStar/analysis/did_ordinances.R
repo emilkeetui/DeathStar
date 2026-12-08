@@ -10,8 +10,10 @@
 #          raw_dir/ordinances/Anti-deathstar_ordinances.xlsx
 # Outputs: output/figures/did_es_{d}_{v}_{o}_{month,quarter}[_nosub].png
 #          output/tables/did_es_{d}_{v}_{o}_{month,quarter}[_nosub]_coefs.csv
+#          output/figures/did_es_{d}_heat_{o}_year[_nosub]_trim36.png   (run 2: annual heat ES)
 #          output/tables/did_{dallas,repeal}_{level,heat}.tex
 #          intermediate_dir/logs/did_ordinances.log
+#          With did_trim_months set, every output name gets _trim<N> before the extension (plan section 12)
 # Author: EK  Date: 2026-12-08
 # ============================================================
 #
@@ -32,7 +34,10 @@
 #   did_samples_run   subset of c("main", "nosub")
 #   did_outcomes_run  subset of did_outcomes
 #   did_versions_run  subset of c("level", "heat")
-#   did_models_run    subset of c("es_month", "es_quarter", "did")
+#   did_models_run    subset of c("es_month", "es_quarter", "es_year", "did")
+#                     (es_year is heat-only; es_month / es_quarter are level-only unless did_heat_es)
+#   did_trim_months   NULL (default, run 1) or e.g. 36: keep days within that many months of
+#                     the event date; nothing is pooled; names get _trim<N> (plan section 12)
 #   did_heat_es       FALSE (default): heat version runs the DiD only. The heat
 #                     event study is not identified when the reference month has
 #                     no treated days in a bin (plan section 11.1)
@@ -51,7 +56,9 @@ setFixest_notes(FALSE)
 if (exists("did_output_dir")) paths$output_dir <- did_output_dir
 if (!exists("did_mode"))         did_mode <- "run"
 if (!exists("did_ri"))           did_ri <- TRUE
-if (!exists("did_log_name"))     did_log_name <- "did_ordinances"
+if (!exists("did_trim_months"))  did_trim_months <- NULL      # run 1 = no trim (plan section 12)
+trim_sfx <- if (is.null(did_trim_months)) "" else paste0("_trim", did_trim_months)
+if (!exists("did_log_name"))     did_log_name <- paste0("did_ordinances", trim_sfx)
 if (!exists("did_heat_es"))      did_heat_es <- FALSE   # heat event studies deferred (plan section 11)
 if (!exists("did_bench_frac"))   did_bench_frac <- 0.01
 did_seed <- 20261208
@@ -59,8 +66,8 @@ did_seed <- 20261208
 # ── Constants ────────────────────────────────────────────────────────────────
 did_outcomes <- c("visits_inst_home", "visits_inst_fac")   # institutional only
 did_versions <- c("level", "heat")
-did_models   <- c("es_month", "es_quarter", "did")
-did_windows  <- list(month = c(-36, 36), quarter = c(-12, 12))   # pooled ends
+did_models   <- c("es_month", "es_quarter", "es_year", "did")
+did_windows  <- list(month = c(-36, 36), quarter = c(-12, 12), year = c(-3, 3))   # pooled ends (nothing is pooled when trimmed)
 did_city_czs <- c(dallas_cz, austin_cz, sa_cz)
 bin_labels_pretty <- c(tbin_low_80 = "Below 80 F", tbin_80_90 = "80-90 F",
                        tbin_90_95 = "90-95 F", tbin_95_100 = "95-100 F", tbin_100_high = "100 F and above")
@@ -71,6 +78,16 @@ if (!exists("did_samples_run"))  did_samples_run  <- c("main", "nosub")
 if (!exists("did_outcomes_run")) did_outcomes_run <- did_outcomes
 if (!exists("did_versions_run")) did_versions_run <- did_versions
 if (!exists("did_models_run"))   did_models_run   <- did_models
+# es_year is the annual heat event study; es_month / es_quarter are the level event studies
+# The annual heat ES is a run 2 (trimmed) model: untrimmed, years would pool at
+# -3 / +3 and the captions (years -3 to 2) would be wrong, so run 1 skips it
+run_es_year <- !is.null(did_trim_months) && "es_year" %in% did_models_run
+model_ok <- function(v, m) {
+  if (m == "did") return(TRUE)
+  if (m == "es_year") return(v == "heat" && run_es_year)
+  if (v == "level") return(TRUE)
+  did_heat_es
+}
 
 fig_dir <- file.path(paths$output_dir, "figures")
 tbl_dir <- file.path(paths$output_dir, "tables")
@@ -90,6 +107,15 @@ make_did_designs <- function(ord) {
                     label = "HB 2127 repeal (Dallas and Austin)"), common_rep),
     repeal_sa = c(list(name = "repeal_sa", group = "grp_did_repeal_sa", cz = "cz_id_repeal",
                        label = "HB 2127 repeal, San Antonio (falsification)"), common_rep))
+}
+
+# Estimation window of a design: the design window, intersected with +-did_trim_months
+# of the event date when trimming (start inclusive, end = event + N months - 1 day)
+did_window <- function(des) {
+  if (is.null(did_trim_months)) return(c(start = des$start_date, end = des$end_date))
+  lo <- seq(des$event_date, by = paste0("-", did_trim_months, " months"), length.out = 2)[2]
+  hi <- seq(des$event_date, by = paste0(did_trim_months, " months"), length.out = 2)[2] - 1
+  c(start = max(des$start_date, lo), end = min(des$end_date, hi))
 }
 
 # ── Data ─────────────────────────────────────────────────────────────────────
@@ -114,7 +140,8 @@ load_did_panel <- function(frac = NULL) {
 # and the date index. Outcome columns are kept; `y` is set per outcome later.
 prep_did <- function(panel, des, sample) {
   g <- panel[[paste0(des$group, if (sample == "nosub") "_nosub" else "")]]
-  keep <- !is.na(g) & panel$date >= des$start_date & panel$date <= des$end_date
+  w <- did_window(des)
+  keep <- !is.na(g) & panel$date >= w[["start"]] & panel$date <= w[["end"]]
   d <- panel[keep, c("zcta5", "date", des$cz, did_outcomes, "tbin")]
   names(d)[names(d) == des$cz] <- "cz"
   d$treated <- as.numeric(g[keep])
@@ -124,6 +151,7 @@ prep_did <- function(panel, des, sample) {
   d$ym  <- (as.integer(lt$year) * 12L + as.integer(lt$mon))[ix]
   d$event_time_m <- event_time(ud, des$event_date, "month",   did_windows$month)[ix]
   d$event_time_q <- event_time(ud, des$event_date, "quarter", did_windows$quarter)[ix]
+  d$event_time_y <- event_time(ud, des$event_date, "year",    did_windows$year)[ix]
   d$post <- as.numeric(d$date >= des$event_date)
   d$tfe  <- as.integer(d$date)
   d$treat_post <- d$treated * d$post
@@ -138,7 +166,7 @@ add_heat_cols <- function(d) {
 # Month-grain cells (for randomization inference): bills summed by ZCTA x month
 # (x bin); NA if any day in the cell is NA. Month index replaces the date.
 collapse_cells <- function(d, heat) {
-  keys <- c("zcta5", "cz", "ym", "event_time_m", "event_time_q", "treated", "post", if (heat) "tbin")
+  keys <- c("zcta5", "cz", "ym", "event_time_m", "event_time_q", "event_time_y", "treated", "post", if (heat) "tbin")
   out <- d %>% group_by(across(all_of(keys))) %>%
     summarise(n_days = n(), y = if (anyNA(y)) NA_real_ else sum(y), .groups = "drop")
   out <- out[!is.na(out$y), ]
@@ -215,15 +243,16 @@ extract_stats <- function(fit, d, version, model, unit, se = TRUE) {
     return(list(stat = bb, se = sv, coefs = NULL, pre_p = NULL))
   }
   win <- did_windows[[sub("es_", "", model)]]
+  min_k <- if (is.null(did_trim_months)) win[1] else -Inf   # trimmed: no pooled period to exclude
   stat <- c(); sev <- c(); coefs <- list(); pre_p <- c()
   for (s in es_series(version)) {
     pa <- wpost_avg(fit, s$var, weights_by_k(d, s$bin), se = se)
     stat[paste0("post_", s$key)] <- pa[["est"]]; sev[paste0("post_", s$key)] <- pa[["se"]]
-    stat[paste0("pre_", s$key)] <- es_pretrend_stat(fit, s$var, min_k = win[1])
+    stat[paste0("pre_", s$key)] <- es_pretrend_stat(fit, s$var, min_k = min_k)
     sev[paste0("pre_", s$key)] <- NA_real_
     co <- es_coefs(fit, s$var); co$series <- s$key; co$series_label <- s$label
     coefs[[s$key]] <- co
-    pre_p[s$key] <- if (se) es_pretrend_p(fit, s$var, min_k = win[1]) else NA_real_
+    pre_p[s$key] <- if (se) es_pretrend_p(fit, s$var, min_k = min_k) else NA_real_
   }
   list(stat = stat, se = sev, coefs = do.call(rbind, coefs), pre_p = pre_p)
 }
@@ -234,7 +263,7 @@ extract_stats <- function(fit, d, version, model, unit, se = TRUE) {
 # the month grain, and compare. The actual estimate is refitted at the same grain.
 # `cells` carries event_time_m / event_time_q; model is es_month / es_quarter / did.
 run_ri <- function(cells, version, model) {
-  unit <- if (model == "es_quarter") "q" else "m"
+  unit <- switch(model, es_quarter = "q", es_year = "y", "m")
   cells$event_time <- cells[[paste0("event_time_", unit)]]
   if (version == "heat") cells <- add_heat_cols(cells)
   actual <- extract_stats(fit_did_model(cells, version, model), cells, version, model, model, se = FALSE)
@@ -276,20 +305,22 @@ get1 <- function(x, nm) if (is.null(x) || !(nm %in% names(x))) NA_real_ else unn
 did_plot <- function(co, des, unit_full, o, title, subtitle, facet = FALSE) {
   win <- did_windows[[unit_full]]
   lo_end <- win[1]; hi_end <- win[2]
-  step <- if (unit_full == "month") 12 else 4
+  step <- switch(unit_full, month = 12, quarter = 4, year = 1)
+  pooled <- is.null(did_trim_months)
   brk <- seq(lo_end, hi_end, by = step)
   p <- ggplot(co, aes(event_time, est))
   if (any(!is.na(co$band_lo))) {
     p <- p + geom_ribbon(aes(ymin = band_lo, ymax = band_hi), fill = "grey80", alpha = 0.8)
   }
-  lab <- function(x) ifelse(x == lo_end, paste0("≤", x), ifelse(x == hi_end, paste0("≥", x), as.character(x)))
+  lab <- function(x) if (!pooled) as.character(x) else
+    ifelse(x == lo_end, paste0("≤", x), ifelse(x == hi_end, paste0("≥", x), as.character(x)))
   p <- p + geom_hline(yintercept = 0, colour = "grey40") + cutoff_vline(es_ref + 0.5) +
     geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#1b6ca8") +
     geom_point(colour = "#1b6ca8", size = if (facet) 1.1 else 1.5) +
     scale_x_continuous(breaks = brk, labels = lab) +
     labs(title = title, subtitle = subtitle,
          x = paste0(event_xlab(list(unit = unit_full, label = des$label, event_date = des$event_date)),
-                    "; ends pooled"),
+                    if (pooled) "; ends pooled" else ""),
          y = paste(outcome_labels[[o]], "(Poisson coef., ≈ % change)")) +
     theme_rd() + theme(plot.subtitle = element_text(size = 8))
   if (facet) p <- p + facet_wrap(~strip, ncol = 2, scales = "free_y") + theme(strip.text = element_text(size = 8))
@@ -323,8 +354,9 @@ if (did_mode == "bench") {
   ord <- load_ordinance_dates(); designs <- make_did_designs(ord)
   full <- as.data.frame(read_parquet(file.path(paths$intermediate_dir, "did_zcta_panel.parquet"),
                                      col_select = c("date", "grp_did_dallas", "grp_did_repeal")))
-  full_rows <- c(dallas = sum(!is.na(full$grp_did_dallas) & full$date >= designs$dallas$start_date & full$date <= designs$dallas$end_date),
-                 repeal = sum(!is.na(full$grp_did_repeal) & full$date >= designs$repeal$start_date & full$date <= designs$repeal$end_date))
+  wd <- did_window(designs$dallas); wr <- did_window(designs$repeal)
+  full_rows <- c(dallas = sum(!is.na(full$grp_did_dallas) & full$date >= wd[["start"]] & full$date <= wd[["end"]]),
+                 repeal = sum(!is.na(full$grp_did_repeal) & full$date >= wr[["start"]] & full$date <= wr[["end"]]))
   rm(full)
   panel <- load_did_panel(did_bench_frac)
   cat("Benchmark panel:", nrow(panel), "rows,", n_distinct(panel$zcta5), "ZCTAs\n")
@@ -333,18 +365,24 @@ if (did_mode == "bench") {
   for (e in c("dallas", "repeal")) {
     des <- designs[[e]]
     d <- prep_did(panel, des, "main"); d$y <- d[[o]]; d <- d[!is.na(d$y), ]
-    d$event_time <- d$event_time_m; d <- add_heat_cols(d)
+    d <- add_heat_cols(d)
     scale <- full_rows[[e]] / nrow(d)
     cat("\n", e, ": daily sample", nrow(d), "rows (full:", full_rows[[e]], "; scale", round(scale, 1), ")\n")
     cells <- list(level = NULL, heat = NULL)
     for (v in did_versions) {
       out[[paste(e, v, "collapse")]] <- c(sec = tm(cells[[v]] <- collapse_cells(d, v == "heat")), scale = scale)
-      cells[[v]]$event_time <- cells[[v]]$event_time_m
       if (v == "heat") cells[[v]] <- add_heat_cols(cells[[v]])
       cat("  cell rows,", v, ":", nrow(cells[[v]]), "\n")
-      for (m in c("es_month", "did")) {
-        out[[paste(e, v, m, "daily")]] <- c(sec = tm(fit_did_model(d, v, m)), scale = scale)
-        out[[paste(e, v, m, "cell")]]  <- c(sec = tm(fit_did_model(cells[[v]], v, m)), scale = scale)
+      for (m in if (v == "level") c("es_month", "did") else c("es_year", "did")) {
+        et <- switch(m, es_year = "event_time_y", "event_time_m")
+        d$event_time <- d[[et]]; cells[[v]]$event_time <- cells[[v]][[et]]
+        out[[paste(e, v, m, "daily")]] <- c(sec = tm(ft <- fit_did_model(d, v, m)), scale = scale)
+        out[[paste(e, v, m, "cell")]]  <- c(sec = tm(fc <- fit_did_model(cells[[v]], v, m)), scale = scale)
+        if (m == "es_year") {
+          cat("  annual heat ES, daily fit; theta and pi estimates (|est| > 2 or NA flagged):\n")
+          cf <- coef(ft); cf <- cf[grepl("^event_time::", names(cf))]
+          print(round(cf, 3)); cat("  flagged:", paste(names(cf)[is.na(cf) | abs(cf) > 2], collapse = ", "), "\n")
+        }
       }
     }
   }
@@ -356,11 +394,14 @@ if (did_mode == "bench") {
   # (quarter assumed = month) and the DiD, over the 46 placebo CZs.
   per <- function(e) {
     g <- function(v, m, k) b$full_sec[b$fit == paste(e, v, m, k)]
-    sum(vapply(did_versions, function(v) 2 * g(v, "es_month", "daily") + g(v, "did", "daily") +
-                 46 * (2 * g(v, "es_month", "cell") + g(v, "did", "cell")), numeric(1)))
+    sum(vapply(did_versions, function(v) {
+      es <- if (v == "level") "es_month" else "es_year"
+      k <- if (v == "level") 2 else 1          # level: month + quarter (quarter assumed = month)
+      k * g(v, es, "daily") + g(v, "did", "daily") + 46 * (k * g(v, es, "cell") + g(v, "did", "cell"))
+    }, numeric(1)))
   }
   total <- 4 * per("dallas") + 8 * per("repeal")
-  cat(sprintf("\nExtrapolated full run (72 daily fits + 72 x 46 refits): %.0f min (%.1f h)\n", total / 60, total / 3600))
+  cat(sprintf("\nExtrapolated full run (60 daily fits + 60 x 46 refits): %.0f min (%.1f h)\n", total / 60, total / 3600))
   cat("Peak R memory (Mb, gc):", round(sum(gc()[, 6])), "\n")
   quit(save = "no")
 }
@@ -386,7 +427,7 @@ for (e in did_designs_run) {
   des <- designs[[e]]
   for (smp in did_samples_run) {
     cat("\n", strrep("=", 70), "\nDESIGN: ", e, " | sample: ", smp, " | event ", format(des$event_date),
-        " | window ", format(des$start_date), " to ", format(des$end_date), "\n", strrep("=", 70), "\n", sep = "")
+        " | window ", format(did_window(des)[["start"]]), " to ", format(did_window(des)[["end"]]), "\n", strrep("=", 70), "\n", sep = "")
     d_all <- prep_did(panel, des, smp)
     nu <- c(treated = n_distinct(d_all$zcta5[d_all$treated == 1]), control = n_distinct(d_all$zcta5[d_all$treated == 0]))
     nz <- c(treated = n_distinct(d_all$cz[d_all$treated == 1]), control = n_distinct(d_all$cz[d_all$treated == 0]))
@@ -396,6 +437,10 @@ for (e in did_designs_run) {
     print(table(bin = d_all$tbin[d_all$treated == 1], post = d_all$post[d_all$treated == 1]))
     cat("Treated ZCTA-days in the reference month (event time -1), by bin:\n")
     print(table(d_all$tbin[d_all$treated == 1 & d_all$event_time_m == -1]))
+    cat("Treated ZCTA-days in the reference quarter (-1), by bin:\n")
+    print(table(d_all$tbin[d_all$treated == 1 & d_all$event_time_q == -1]))
+    cat("Treated ZCTA-days in the reference year (-1), by bin:\n")
+    print(table(d_all$tbin[d_all$treated == 1 & d_all$event_time_y == -1]))
 
     for (o in did_outcomes_run) {
       d <- d_all; d$y <- d[[o]]; d <- d[!is.na(d$y), ]
@@ -409,12 +454,12 @@ for (e in did_designs_run) {
         for (m in did_models_run) {
           # Heat event studies are deferred (plan section 11): the reference period has no
           # treated days in some temperature bins, so those coefficients are not identified
-          if (v == "heat" && m != "did" && !did_heat_es) next
+          if (!model_ok(v, m)) next
           key <- paste(e, smp, o, v, m)
           t0 <- Sys.time()
-          dv$event_time <- dv[[if (m == "es_quarter") "event_time_q" else "event_time_m"]]
+          dv$event_time <- dv[[switch(m, es_quarter = "event_time_q", es_year = "event_time_y", "event_time_m")]]
           fit <- fit_did_model(dv, v, m)
-          unit_full <- if (m == "es_quarter") "quarter" else "month"
+          unit_full <- switch(m, es_quarter = "quarter", es_year = "year", "month")
           st <- extract_stats(fit, dv, v, m, m)
           ri <- if (did_ri) run_ri(cells, v, m) else NULL
           res[[key]] <- list(des = e, smp = smp, o = o, v = v, m = m, stat = st$stat, se = st$se, pre_p = st$pre_p,
@@ -439,18 +484,23 @@ for (e in did_designs_run) {
             co <- if (is.null(band)) transform(co, band_lo = NA_real_, band_hi = NA_real_) else
               merge(co, band, by = c("series", "event_time"), all.x = TRUE)
             co <- co[order(match(co$series, vapply(es_series(v), `[[`, "", "key")), co$event_time), ]
-            sfx <- paste0("did_es_", e, "_", v, "_", o, "_", unit_full, if (smp == "nosub") "_nosub" else "")
+            sfx <- paste0("did_es_", e, "_", v, "_", o, "_", unit_full, if (smp == "nosub") "_nosub" else "", trim_sfx)
+            if (v == "heat") {   # annual heat ES: theta (below 80) and pi (extra effect vs below 80)
+              co$series_label <- ifelse(co$series == "tbin_low_80", "Below 80 F",
+                                        paste0(bin_labels_pretty[co$series], " minus below 80 F"))
+            }
+            if (v == "heat" && e != "dallas") yr_note <- "\nYear 2 is Sep 2025-Feb 2026 (no summer)." else yr_note <- ""
             safe_write(file.path(tbl_dir, paste0(sfx, "_coefs.csv")), function(p) write.csv(co, p, row.names = FALSE))
             keys <- vapply(es_series(v), `[[`, "", "key")
             co$strip <- vapply(seq_len(nrow(co)), function(i) {
               k <- co$series[i]
-              sprintf("%s: post avg %.3f, RI p %s, pre-trend p %s", co$series_label[i], get1(st$stat, paste0("post_", k)),
+              sprintf("%s:\npost avg %.3f, RI p %s, pre-trend p %s", co$series_label[i], get1(st$stat, paste0("post_", k)),
                       fmt_p(get1(ri$p, paste0("post_", k))), fmt_p(get1(st$pre_p, k)))
             }, "")
             co$strip <- factor(co$strip, levels = unique(co$strip))      # panels in bin order
-            sub <- sprintf("%s sample | %d treated / %d control ZCTAs\nGrey band = placebo 5th-95th percentile (randomization inference)",
-                           smp, nu[["treated"]], nu[["control"]])
-            ttl <- paste0(des$label, ": ", if (v == "level") "effect on " else "effect by temperature bin on ", o)
+            sub <- sprintf("%s sample | %d treated / %d control ZCTAs\nGrey band = placebo 5th-95th percentile (randomization inference)%s",
+                           smp, nu[["treated"]], nu[["control"]], yr_note)
+            ttl <- paste0(des$label, ":", if (v == "level") " effect on " else "\neffect by temperature bin on ", o)
             if (v == "level") {
               sub <- sprintf("%s sample | %d treated / %d control ZCTAs\npost avg %.3f (se %.3f), RI p %s | pre-trend p %s (Wald), %s (RI)",
                              smp, nu[["treated"]], nu[["control"]], st$stat[["post_all"]], st$se[["post_all"]],
@@ -499,7 +549,13 @@ for (fam in names(families)) for (v in did_versions_run) {
     rows[[length(rows) + 1]] <- list(label = "DiD coefficient (treated x post)", cells = mk("did", paste0("did_", bk$key), "est"))
     rows[[length(rows) + 1]] <- list(label = "  percent change", cells = mk("did", paste0("did_", bk$key), "pct"))
     rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("did", paste0("did_", bk$key), "ri"))
-    if (v == "level" || did_heat_es) {     # heat event studies are deferred (plan section 11)
+    if (v == "heat" && run_es_year) {   # annual heat event study (plan section 12.3)
+      rows[[length(rows) + 1]] <- list(label = "Event study, annual: post average", cells = mk("es_year", paste0("post_", bk$key), "est"))
+      rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("es_year", paste0("post_", bk$key), "ri"))
+      rows[[length(rows) + 1]] <- list(label = "  pre-trend Wald p (ZCTA-clustered)", cells = mk("es_year", paste0("pre_", bk$key), "wald"))
+      rows[[length(rows) + 1]] <- list(label = "  pre-trend randomization-inference p", cells = mk("es_year", paste0("pre_", bk$key), "ri"))
+    }
+    if (v == "level" || did_heat_es) {     # heat monthly/quarterly event studies are deferred (plan section 11)
       rows[[length(rows) + 1]] <- list(label = "Event study, monthly: post average", cells = mk("es_month", paste0("post_", bk$key), "est"))
       rows[[length(rows) + 1]] <- list(label = "  randomization-inference p", cells = mk("es_month", paste0("post_", bk$key), "ri"))
       rows[[length(rows) + 1]] <- list(label = "  pre-trend Wald p (ZCTA-clustered)", cells = mk("es_month", paste0("pre_", bk$key), "wald"))
@@ -513,17 +569,18 @@ for (fam in names(families)) for (v in did_versions_run) {
   rows[[length(rows) + 1]] <- list(label = "Observations (ZCTA-days)", cells = nfun(function(r) format(r$n, big.mark = "")))
   rows[[length(rows) + 1]] <- list(label = "Treated ZCTAs / CZs", cells = nfun(function(r) paste0(r$nu[["treated"]], " / ", r$nz[["treated"]])))
   rows[[length(rows) + 1]] <- list(label = "Control ZCTAs / CZs", cells = nfun(function(r) paste0(r$nu[["control"]], " / ", r$nz[["control"]])))
+  win_f <- did_window(designs[[families[[fam]][1]]])
   cap <- paste0(
-    if (fam == "dallas") "Dallas ordinance (effective 2016-01-01), window 2010-01-01 to 2023-08-31. " else
-      "HB 2127 repeal (2023-09-01), window 2016-01-01 to 2026-02-20; the San Antonio columns are a falsification check, expected to be about zero. ",
+    if (fam == "dallas") paste0("Dallas ordinance (effective 2016-01-01), window ", format(win_f[["start"]]), " to ", format(win_f[["end"]]), ". ") else
+      paste0("HB 2127 repeal (2023-09-01), window ", format(win_f[["start"]]), " to ", format(win_f[["end"]]), "; the San Antonio columns are a falsification check, expected to be about zero. "),
     "Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects", if (v == "heat") " by temperature bin (ZCTA x bin, date x bin)" else "", ". ",
     "Estimates are on a log scale; SE clustered by commuting zone in parentheses. ",
-    if (v == "level" || did_heat_es) "Event-study post averages weight the post-period coefficients by treated ZCTA-days; event-time ends are pooled at 36 months (12 quarters). " else "",
+    if (v == "level" || did_heat_es) { paste0("Event-study post averages weight the post-period coefficients by treated ZCTA-days; ", if (is.null(did_trim_months)) "event-time ends are pooled at 36 months (12 quarters). " else paste0("sample trimmed to ", did_trim_months, " months either side of the event. ")) } else "",
     if (v == "heat") "Hot-day rows are the extra effect on days in that bin relative to days below 80 F. " else "",
-    if (v == "heat" && !did_heat_es) "The heat event study is deferred: the reference month has no treated days in some temperature bins (PLAN_did_ordinances.md, section 11.1). " else "",
+    if (v == "heat" && run_es_year) "The heat event study uses annual event time (years -3 to 2, reference year -1) because the reference month or quarter has no treated days in some temperature bins; hot-bin rows are the extra effect relative to days below 80 F; with two pre-years the pre-trend tests are weak. " else if (v == "heat" && !did_heat_es) "The heat event study is deferred: the reference month has no treated days in some temperature bins (PLAN_did_ordinances.md, section 11.1). " else "",
     "Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. ",
     "Expected signs: ", if (fam == "dallas") "negative." else "positive for Dallas and Austin, about zero for San Antonio.")
-  safe_write(file.path(tbl_dir, paste0("did_", fam, "_", v, ".tex")), function(p) write_did_tex(p, col_labels, rows, cap, groups))
+  safe_write(file.path(tbl_dir, paste0("did_", fam, "_", v, trim_sfx, ".tex")), function(p) write_did_tex(p, col_labels, rows, cap, groups))
 }
 
 # Compact summary of every estimate to the log

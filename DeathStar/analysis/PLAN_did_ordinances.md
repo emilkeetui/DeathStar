@@ -567,3 +567,228 @@ No `did_es_*_heat_*` files are written.
    specification after seeing the results.
 6. **Commit** the outputs. Open a pull request to `main` only when the user
    asks.
+
+## 12. Run 2: trimmed to ±36 months (decided 2026-12-08; not yet run)
+
+Only the trimmed run is done. The untrimmed full plan (sections 4-8, 72 fits)
+is **not** run. Run 1 outputs (section 11) stay in place for comparison.
+**Do not start any run until the user approves it** (section 12.6).
+
+### 12.1 Trim
+
+Keep only days within 36 months of the event date: from
+`event_date - 36 months` (inclusive) to `event_date + 36 months` (exclusive),
+intersected with the design window.
+
+| Design | Event date | Trimmed window | Event months | Quarters | Share of untrimmed rows |
+|---|---|---|---|---|---|
+| A Dallas | 2016-01-01 | 2013-01-01 to 2018-12-31 | -36 ... 35 | -12 ... 11 | about 44% |
+| B repeal, San Antonio | 2023-09-01 | 2020-09-01 to 2026-02-20 | -36 ... 29 | -12 ... 9 | about 54% |
+
+- Nothing is pooled any more: month -36 and quarter -12 are ordinary single
+  periods. The pre-trend Wald test and RI pre-trend statistic therefore use
+  **all** pre-period coefficients except the reference (`min_k = -Inf`).
+- Treated and control groups, samples, outcomes, fixed effects, clustering,
+  randomization inference (46 placebo CZs, month cells) and expected signs
+  (section 7.2) are unchanged.
+- The DiD estimates change too, because the DiD uses the trimmed window.
+
+### 12.2 Fits
+
+| Version | Monthly ES | Quarterly ES | Annual ES | DiD |
+|---|---|---|---|---|
+| Level | yes | yes | no | yes |
+| Heat | no | no | **yes (12.3)** | yes |
+
+12 combinations (3 groups x 2 outcomes x 2 samples) x 5 fits = 60 daily fits,
+each with 1 actual and 46 placebo cell refits.
+
+### 12.3 Heat event study: annual event time per bin (decided 2026-12-08)
+
+**Why annual (the quarterly and monthly versions are not identified).**
+
+The trim does not fix the identification problem of section 11.1. Treated
+ZCTA-days in the reference quarter (-1), counted from `did_zcta_panel.parquet`
+on 2026-12-08:
+
+| Group | Reference quarter | Below 80 | 80-90 | 90-95 | 95-100 | 100+ |
+|---|---|---|---|---|---|---|
+| Dallas | Oct-Dec 2015 | 6,476 | 1,151 | 352 | 117 | **0** |
+| Dallas + Austin | Jun-Aug 2023 | **65** | 1,375 | 1,964 | 3,496 | 6,164 |
+| San Antonio | Jun-Aug 2023 | **4** | 666 | 605 | 1,469 | 3,604 |
+
+So quarterly event time leaves the Dallas 100+ bin unidentified and pins
+every repeal bin to 65 (or 4) treated ZCTA-days below 80 F. Monthly is worse
+(section 11.1). Every event **year** has treated days in all five bins,
+including the reference year -1.
+
+**Event time.** `event_time_y` = whole years since the event date,
+`floor(event months / 12)`, reference year -1. With the trim nothing is
+pooled.
+
+| Design | Year -1 (reference) | Years | Notes |
+|---|---|---|---|
+| A Dallas | calendar 2015 | -3 ... 2 (2013-2018) | full years |
+| B repeal, San Antonio | Sep 2022-Aug 2023 | -3 ... 2 | year 2 is Sep 2025-Feb 2026: no summer; its hot-bin coefficients rest on Sep-Oct 2025 only |
+
+Both event dates fall on the 1st of a month, so event years are constant
+within calendar months (the randomization-inference cell grain).
+
+**Specification: base plus increments (form 2, decided 2026-12-08).** This
+is the existing heat event-study formula (`es_rhs_heat`, section 4.4) with
+annual event time; the code's existing `event_time` column is set to
+`event_time_y`:
+
+log E[y_zt] = Σ_{k≠-1} θ_k D_z Y_k(t) + Σ_{b=1..4} Σ_{k≠-1} π_{b,k} D_z B_b(z,t) Y_k(t) + α_{z,b} + δ_{t,b}
+
+```r
+fepois(y ~ i(event_time, treated, ref = -1)
+         + i(event_time, treated_tbin_80_90,    ref = -1)
+         + i(event_time, treated_tbin_90_95,    ref = -1)
+         + i(event_time, treated_tbin_95_100,   ref = -1)
+         + i(event_time, treated_tbin_100_high, ref = -1)
+       | zcta5^tbin + tfe^tbin, cluster = ~cz)
+```
+
+- **θ_k** (series key `tbin_low_80`, variable `treated`) = change in
+  treated-minus-control log visits on days below 80 F in year k, relative
+  to year -1.
+- **π_{b,k}** (series keys `tbin_80_90` ... `tbin_100_high`) = the extra
+  effect on bin-b days relative to days below 80 F (the Equation 1
+  coefficient). The coefficients of interest are π for 95-100 and 100+.
+- Every bin is normalised to its own year -1. A bin's own effect is
+  θ_k + π_{b,k}; it is not computed or plotted in this run.
+- Same model as the existing study's `fit_tbins()`
+  (`event_study_ordinances.R`, about line 103), on the DiD groups, samples
+  and trimmed windows; and the same parametrisation as the heat DiD
+  (`treat_post + i(tbin, treat_post)`).
+
+**Summaries and inference.** All of these already exist in the code and
+need no new functions:
+- **Post average** per series via `wpost_avg()` with `weights_by_k(d, bin)`:
+  θ weighted by treated below-80 days per year, π_b by treated bin-b days
+  per year. SE from the covariance matrix.
+- **Pre-trend:** Wald test (ZCTA-clustered, `es_pretrend_p`) on years -3
+  and -2 for each series, and the RI pre-trend statistic
+  (`es_pretrend_stat`). Two pre-years make this a weak test; say so in the
+  table note.
+- **Randomization inference** (`run_ri()`): statistics `post_<key>` and
+  `pre_<key>` for every series; the table reports them for `tbin_low_80`,
+  `tbin_95_100` and `tbin_100_high`. Cells are ZCTA x calendar month x bin
+  with `zcta5^tbin + tfe^tbin` (tfe = month index) and the `log(n_days)`
+  offset, as for the heat DiD.
+- **Expected signs (section 7.2):** Dallas π negative; repeal Dallas/Austin
+  π positive; San Antonio about 0.
+
+**Known limits:** coarse timing, each hot-bin coefficient rests on one
+summer, a single-summer reference year, a weak pre-trend test, and a
+different time unit from the level figures.
+
+### 12.4 Code changes (`did_ordinances.R`)
+
+1. **Switch** `did_trim_months` (default `NULL` = no trim, so run 1 still
+   reproduces). For run 2 set `did_trim_months <- 36`.
+2. **`prep_did()`:** when the switch is set, replace the window with
+   `start = max(des$start_date, seq(des$event_date, by = "-36 months", length.out = 2)[2])`
+   and `end = min(des$end_date, seq(des$event_date, by = "36 months", length.out = 2)[2] - 1)`.
+   Log the trimmed window and row counts per design and sample.
+3. **Pre-trend tests:** `extract_stats()` (about line 222 and 226) passes
+   `min_k = win[1]`. Change both calls to
+   `min_k = if (is.null(did_trim_months)) win[1] else -Inf`, so with the trim
+   no pre-period is excluded.
+   Also add a trimmed-window helper `did_window(des)` returning the
+   (start, end) dates of item 2; use it in `prep_did()`, the DESIGN log
+   header (about line 389) and the table captions (item 6).
+4. **Output names:** append `_trim36` to every figure, coefficient CSV and
+   table name (before `.png` / `_coefs.csv` / `.tex`), and use log name
+   `did_ordinances_trim36`. Run 1 files are never overwritten.
+5. **Plots (`did_plot()`):** with the trim, drop the "≤" / "≥" end labels and
+   the "; ends pooled" x-axis text; x range is the trimmed event times.
+6. **Table captions:** take the window from the trimmed dates instead of the
+   hardcoded text (lines ~517-521), and replace "event-time ends are pooled at
+   36 months (12 quarters)" with "sample trimmed to 36 months either side of
+   the event".
+7. **Annual heat event study (section 12.3, form 2).** `fit_did_model()`,
+   `es_series()`, `wpost_avg()` and `weights_by_k()` need **no** change:
+   for model `"es_year"` and version `"heat"` they already fit `es_rhs_heat`
+   and return the series `tbin_low_80` (θ) and `tbin_80_90` ...
+   `tbin_100_high` (π). Every place that maps a model to its event-time
+   unit must learn `"year"`:
+
+   | Where (approx. line) | Change |
+   |---|---|
+   | `did_windows` (63) | add `year = c(-3, 3)` |
+   | `did_models` (62) | add `"es_year"` |
+   | `prep_did()` (125-126) | add `d$event_time_y <- event_time(ud, des$event_date, "year", did_windows$year)[ix]` |
+   | `collapse_cells()` keys (141) | add `"event_time_y"` |
+   | `run_ri()` (237) | `unit <- switch(model, es_quarter = "q", es_year = "y", "m")` |
+   | model loop, event time (415) | `dv$event_time <- dv[[switch(m, es_quarter = "event_time_q", es_year = "event_time_y", "event_time_m")]]` |
+   | model loop, `unit_full` (417) | `switch(m, es_quarter = "quarter", es_year = "year", "month")` |
+   | model loop, gating (412) | replace with: `if (v == "heat" && m %in% c("es_month", "es_quarter") && !did_heat_es) next` and `if (v == "level" && m == "es_year") next` |
+   | reference-period log (397-398) | also print treated ZCTA-days by bin in event year -1 |
+   | `did_plot()` (279) | `step <- switch(unit_full, month = 12, quarter = 4, year = 1)` |
+
+   - **Panel labels.** For the annual heat figure, label the series
+     "Below 80 F" and "80-90 F minus below 80 F", ..., "100 F and above
+     minus below 80 F" (the π meaning). Do not change `bin_labels_pretty`,
+     which the DiD table rows use.
+   - **Figure:** five panels in bin order, x axis "Years since ...", grey
+     placebo band. For the repeal and San Antonio, add to the subtitle:
+     "Year 2 is Sep 2025-Feb 2026 (no summer)."
+   - **Heat tables:** inside the `blocks` loop (about line 502), when
+     `v == "heat"`, add after the three DiD rows:
+     - "Event study, annual: post average" = `mk("es_year", paste0("post_", bk$key), "est")`
+     - "  randomization-inference p" = `mk("es_year", paste0("post_", bk$key), "ri")`
+     - "  pre-trend Wald p (ZCTA-clustered)" = `mk("es_year", paste0("pre_", bk$key), "wald")`
+     - "  pre-trend randomization-inference p" = `mk("es_year", paste0("pre_", bk$key), "ri")`
+
+     The blocks are `tbin_low_80`, `tbin_95_100`, `tbin_100_high`, so the
+     hot-bin rows are π. Keep the monthly/quarterly heat rows behind
+     `did_heat_es` as now.
+   - **Heat caption:** replace the "heat event study is deferred" sentence
+     with: "The heat event study uses annual event time (years -3 to 2,
+     reference year -1) because the reference month or quarter has no
+     treated days in some temperature bins; hot-bin rows are the extra
+     effect relative to days below 80 F; with two pre-years the pre-trend
+     tests are weak."
+   - **Benchmark mode** (lines 322-366): compute `full_rows` with the
+     trimmed window; time `es_year` (daily and cell) for heat instead of
+     `es_month`; extrapolate as level `2 x es_month + did` (quarter assumed
+     equal to month) and heat `es_year + did`, each with 46 cell refits;
+     print "60 daily fits + 60 x 46 refits".
+   - **Smoke-test check:** list any annual heat coefficient with
+     |est| > 2 or NA; either is a sign of an identification problem.
+
+### 12.5 Expected outputs
+
+| Output | Count |
+|---|---|
+| `did_es_{dallas,repeal,repeal_sa}_level_{inst_home,inst_fac}_{month,quarter}[_nosub]_trim36.png` | 24 figures |
+| `did_es_{dallas,repeal,repeal_sa}_heat_{inst_home,inst_fac}_year[_nosub]_trim36.png` | 12 figures |
+| Matching `_trim36_coefs.csv` | 36 |
+| `did_{dallas,repeal}_{level,heat}_trim36.tex` | 4 tables |
+| `intermediate_dir/logs/did_ordinances_trim36.log` | 1 log |
+
+### 12.6 Steps and stop points
+
+1. Make the 12.4 changes. Smoke test at 3% of controls (all groups, both
+   samples, one outcome) writing to the scratchpad; check the logged windows
+   match 12.1, the plots have no pooled-end labels, the captions show the
+   trimmed windows, the heat annual figures have five panels with
+   coefficients in every bin and year (except where the log shows zero
+   treated days), and no run 1 file changed (`git status output/`).
+   If the annual heat coefficients look arbitrary (12.4 item 7), or the log
+   shows zero treated days in any bin in event year -1, **STOP** and report.
+   Run 1 should still reproduce with `did_trim_months` unset: check by
+   re-running the 3% smoke test from section 11.6 into a second scratchpad
+   folder and confirming the same level estimates as that smoke test.
+2. Commit on `did-ordinances`.
+3. **Benchmark** at 1% of controls on the trimmed panel, including one
+   `es_year` heat fit and one of its cell refits per design, and report the
+   estimate. Run 1 took 61 minutes, about a third of its 3-hour estimate;
+   the level and DiD part of run 2 should take about 30 minutes. The annual
+   heat event study is new, so report its benchmark separately.
+4. **STOP: user approval** before the full run. Then follow section 11.6
+   steps 3-6, with the `_trim36` file names and log, and these check
+   changes: 36 figures, 36 coefficient CSVs and 4 tables; each of the 60
+   fits shows 46 placebo refits.
