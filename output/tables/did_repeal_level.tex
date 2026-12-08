@@ -1,0 +1,20 @@
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{4}{c}{Dallas and Austin (repeal)} & \multicolumn{4}{c}{San Antonio (falsification)} \\
+ & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs \\
+\midrule
+DiD coefficient (treated x post) & -0.086 (0.092) & -0.078 (0.096) & -0.014 (0.144) & 0.014 (0.131) & -0.105 (0.023) & -0.097 (0.026) & -0.064 (0.037) & -0.036 (0.034) \\
+  percent change & -8.2\% & -7.5\% & -1.4\% & 1.4\% & -9.9\% & -9.2\% & -6.2\% & -3.5\% \\
+  randomization-inference p & 0.702 & 0.702 & 0.936 & 0.979 & 0.660 & 0.702 & 0.809 & 0.872 \\
+Event study, monthly: post average & -0.008 (0.063) & -0.020 (0.070) & 0.042 (0.023) & 0.028 (0.029) & 0.061 (0.018) & 0.049 (0.017) & 0.045 (0.029) & 0.031 (0.024) \\
+  randomization-inference p & 1.000 & 0.957 & 0.851 & 0.872 & 0.745 & 0.809 & 0.851 & 0.872 \\
+  pre-trend Wald p (ZCTA-clustered) & 0.003 & 0.002 & 0.000 & 0.000 & 0.000 & 0.000 & 0.000 & 0.000 \\
+  pre-trend randomization-inference p & 1.000 & 1.000 & 0.979 & 0.979 & 0.553 & 0.574 & 0.936 & 0.936 \\
+Event study, quarterly: post average & -0.031 (0.050) & -0.042 (0.058) & -0.009 (0.025) & -0.021 (0.031) & 0.049 (0.019) & 0.038 (0.017) & 0.077 (0.026) & 0.065 (0.026) \\
+  randomization-inference p & 0.915 & 0.851 & 0.936 & 0.894 & 0.809 & 0.872 & 0.681 & 0.723 \\
+Observations (ZCTA-days) & 6957821 & 5936093 & 3578761 & 3114324 & 6691133 & 5669405 & 3322353 & 2857269 \\
+Treated ZCTAs / CZs & 142 / 2 & 142 / 2 & 142 / 2 & 142 / 2 & 69 / 1 & 69 / 1 & 69 / 1 & 69 / 1 \\
+Control ZCTAs / CZs & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 \\
+\bottomrule
+\multicolumn{9}{p{0.95\textwidth}}{\footnotesize HB 2127 repeal (2023-09-01), window 2016-01-01 to 2026-02-20; the San Antonio columns are a falsification check, expected to be about zero. Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects. Estimates are on a log scale; SE clustered by commuting zone in parentheses. Event-study post averages weight the post-period coefficients by treated ZCTA-days; event-time ends are pooled at 36 months (12 quarters). Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. Expected signs: positive for Dallas and Austin, about zero for San Antonio.} \\
+\end{tabular}

@@ -1,0 +1,22 @@
+\begin{tabular}{lcccc}
+\toprule
+ & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs \\
+\midrule
+\multicolumn{5}{l}{\emph{Below 80 F}} \\
+DiD coefficient (treated x post) & -0.044 (0.030) & -0.021 (0.033) & -0.016 (0.040) & 0.021 (0.041) \\
+  percent change & -4.3\% & -2.0\% & -1.6\% & 2.1\% \\
+  randomization-inference p & 0.830 & 0.936 & 1.000 & 0.957 \\
+\multicolumn{5}{l}{\emph{95-100 F}} \\
+DiD coefficient (treated x post) & -0.020 (0.016) & -0.031 (0.017) & -0.088 (0.018) & -0.078 (0.025) \\
+  percent change & -2.0\% & -3.0\% & -8.4\% & -7.5\% \\
+  randomization-inference p & 0.979 & 0.830 & 0.522 & 0.565 \\
+\multicolumn{5}{l}{\emph{100 F and above}} \\
+DiD coefficient (treated x post) & -0.108 (0.027) & -0.112 (0.032) & -0.056 (0.036) & -0.018 (0.051) \\
+  percent change & -10.2\% & -10.6\% & -5.4\% & -1.8\% \\
+  randomization-inference p & 0.596 & 0.532 & 0.864 & 0.886 \\
+Observations (ZCTA-days) & 8919444 & 7572388 & 3965800 & 3411314 \\
+Treated ZCTAs / CZs & 88 / 1 & 88 / 1 & 88 / 1 & 88 / 1 \\
+Control ZCTAs / CZs & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 \\
+\bottomrule
+\multicolumn{5}{p{0.95\textwidth}}{\footnotesize Dallas ordinance (effective 2016-01-01), window 2010-01-01 to 2023-08-31. Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects by temperature bin (ZCTA x bin, date x bin). Estimates are on a log scale; SE clustered by commuting zone in parentheses. Hot-day rows are the extra effect on days in that bin relative to days below 80 F. The heat event study is deferred: the reference month has no treated days in some temperature bins (PLAN_did_ordinances.md, section 11.1). Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. Expected signs: negative.} \\
+\end{tabular}

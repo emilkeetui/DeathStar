@@ -1,0 +1,23 @@
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{4}{c}{Dallas and Austin (repeal)} & \multicolumn{4}{c}{San Antonio (falsification)} \\
+ & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs \\
+\midrule
+\multicolumn{9}{l}{\emph{Below 80 F}} \\
+DiD coefficient (treated x post) & -0.089 (0.091) & -0.077 (0.093) & 0.007 (0.151) & 0.051 (0.125) & -0.122 (0.022) & -0.110 (0.025) & -0.098 (0.043) & -0.058 (0.031) \\
+  percent change & -8.5\% & -7.4\% & 0.7\% & 5.2\% & -11.5\% & -10.4\% & -9.4\% & -5.6\% \\
+  randomization-inference p & 0.638 & 0.660 & 1.000 & 0.830 & 0.617 & 0.617 & 0.787 & 0.830 \\
+\multicolumn{9}{l}{\emph{95-100 F}} \\
+DiD coefficient (treated x post) & 0.009 (0.023) & 0.004 (0.025) & -0.072 (0.032) & -0.094 (0.037) & -0.010 (0.024) & -0.012 (0.029) & 0.044 (0.033) & 0.018 (0.040) \\
+  percent change & 0.9\% & 0.4\% & -7.0\% & -8.9\% & -1.0\% & -1.2\% & 4.4\% & 1.9\% \\
+  randomization-inference p & 0.787 & 0.766 & 0.457 & 0.391 & 0.872 & 0.872 & 0.913 & 0.935 \\
+\multicolumn{9}{l}{\emph{100 F and above}} \\
+DiD coefficient (treated x post) & -0.055 (0.061) & -0.083 (0.055) & -0.096 (0.087) & -0.104 (0.085) & -0.032 (0.038) & -0.072 (0.039) & -0.031 (0.044) & -0.086 (0.040) \\
+  percent change & -5.3\% & -8.0\% & -9.2\% & -9.8\% & -3.2\% & -7.0\% & -3.1\% & -8.3\% \\
+  randomization-inference p & 0.872 & 0.830 & 0.795 & 0.795 & 0.957 & 0.872 & 0.864 & 1.000 \\
+Observations (ZCTA-days) & 6775192 & 5775146 & 2942591 & 2553004 & 6506207 & 5504915 & 2711504 & 2321942 \\
+Treated ZCTAs / CZs & 142 / 2 & 142 / 2 & 142 / 2 & 142 / 2 & 69 / 1 & 69 / 1 & 69 / 1 & 69 / 1 \\
+Control ZCTAs / CZs & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 \\
+\bottomrule
+\multicolumn{9}{p{0.95\textwidth}}{\footnotesize HB 2127 repeal (2023-09-01), window 2016-01-01 to 2026-02-20; the San Antonio columns are a falsification check, expected to be about zero. Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects by temperature bin (ZCTA x bin, date x bin). Estimates are on a log scale; SE clustered by commuting zone in parentheses. Hot-day rows are the extra effect on days in that bin relative to days below 80 F. The heat event study is deferred: the reference month has no treated days in some temperature bins (PLAN_did_ordinances.md, section 11.1). Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. Expected signs: positive for Dallas and Austin, about zero for San Antonio.} \\
+\end{tabular}

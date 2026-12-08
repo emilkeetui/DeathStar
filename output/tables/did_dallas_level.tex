@@ -1,0 +1,19 @@
+\begin{tabular}{lcccc}
+\toprule
+ & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs \\
+\midrule
+DiD coefficient (treated x post) & -0.048 (0.028) & -0.031 (0.030) & -0.054 (0.040) & -0.025 (0.042) \\
+  percent change & -4.7\% & -3.0\% & -5.3\% & -2.4\% \\
+  randomization-inference p & 0.894 & 0.936 & 0.894 & 0.936 \\
+Event study, monthly: post average & -0.031 (0.018) & -0.023 (0.019) & -0.325 (0.043) & -0.299 (0.043) \\
+  randomization-inference p & 0.872 & 0.936 & 0.319 & 0.404 \\
+  pre-trend Wald p (ZCTA-clustered) & 0.000 & 0.000 & 0.000 & 0.000 \\
+  pre-trend randomization-inference p & 0.894 & 0.851 & 0.766 & 0.766 \\
+Event study, quarterly: post average & -0.041 (0.019) & -0.040 (0.022) & -0.307 (0.033) & -0.292 (0.035) \\
+  randomization-inference p & 0.745 & 0.745 & 0.234 & 0.298 \\
+Observations (ZCTA-days) & 9072297 & 7706711 & 4729520 & 4075334 \\
+Treated ZCTAs / CZs & 88 / 1 & 88 / 1 & 88 / 1 & 88 / 1 \\
+Control ZCTAs / CZs & 1787 / 49 & 1506 / 46 & 1787 / 49 & 1506 / 46 \\
+\bottomrule
+\multicolumn{5}{p{0.95\textwidth}}{\footnotesize Dallas ordinance (effective 2016-01-01), window 2010-01-01 to 2023-08-31. Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects. Estimates are on a log scale; SE clustered by commuting zone in parentheses. Event-study post averages weight the post-period coefficients by treated ZCTA-days; event-time ends are pooled at 36 months (12 quarters). Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. Expected signs: negative.} \\
+\end{tabular}
