@@ -31,7 +31,12 @@ steps <- c("DeathStar/build/add_heat_index_cz.R",
            # with the step-34 city indicators; the last two are slow, ~1 hour)
            "DeathStar/build/build_es_panel.R",
            "DeathStar/analysis/event_study_ordinances.R",
-           "DeathStar/figures/es_raw_trends.R")
+           "DeathStar/figures/es_raw_trends.R",
+           # ZCTA DiD and monthly event studies: Dallas ordinance and the HB 2127
+           # repeal (plan: analysis/PLAN_did_ordinances.md). The last step is
+           # slow (randomization inference): see the benchmark in its header.
+           "DeathStar/build/build_did_panel.R",
+           "DeathStar/analysis/did_ordinances.R")
 
 for (s in steps) {
   cat("\n>>> ", s, "\n", sep = "")

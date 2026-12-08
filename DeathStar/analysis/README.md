@@ -133,6 +133,30 @@ wild-cluster bootstrap was run.
   positive level shift (0.036 and 0.049), so a common post-2023 shift in
   billing is plausible; the repeal level estimates cannot be separated from it.
 
+## ZCTA DiD and monthly event studies (Dallas ordinance, HB 2127 repeal)
+
+Plan: [PLAN_did_ordinances.md](PLAN_did_ordinances.md). Scripts:
+`build/build_did_panel.R` (writes `intermediate_dir/did_zcta_panel.parquet`) and
+`analysis/did_ordinances.R` (estimation, randomization inference, figures,
+tables). Both are steps of `run_san_antonio_rd.R`. `did_ordinances.R` is slow
+(randomization inference); run the benchmark first:
+`did_mode <- "bench"; source("DeathStar/analysis/did_ordinances.R")`.
+
+- **Designs:** Dallas ordinance (treated: Dallas ZCTAs on 2016-01-01; window
+  2010-01-01 to 2023-08-31) and the repeal (treated: Dallas and Austin ZCTAs
+  on 2023-08-31; window 2016-01-01 to 2026-02-20). ZIP 75054 is dropped.
+  Controls are all ZCTAs outside the three cities (1,787); the no-suburbs
+  robustness drops non-city ZCTAs in the Dallas, Austin and San Antonio CZs
+  (1,506). San Antonio's 69 city ZCTAs are a falsification group for the repeal.
+- **Models:** Poisson, ZCTA and date fixed effects, SE clustered by CZ.
+  Regular DiD (treated x post) and monthly event studies (ends pooled at
+  36 months), with quarterly event studies as robustness; each as a level
+  version and a heat version (temperature bins, ZCTA x bin and date x bin fixed
+  effects). Institutional bills only (professional bills are missing in 2020).
+- **Inference:** randomization inference over the 46 control CZs, month grain.
+- **Outputs:** `output/figures/did_es_*`, `output/tables/did_es_*_coefs.csv`
+  and `output/tables/did_{dallas,repeal}_{level,heat}.tex`.
+
 ## Coming from Box `Analysis/`
 
 | Old (Box) | New (repo) |

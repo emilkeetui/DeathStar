@@ -83,11 +83,11 @@ load_ordinance_dates <- function() {
 # ── Event time ───────────────────────────────────────────────────────────────
 # Whole months from the event date (an event on day-of-month d starts a period
 # on day d), then floor to years (12) or quarters (3). Bins the ends at the window.
-event_time <- function(date, event_date, unit = c("year", "quarter"), window) {
+event_time <- function(date, event_date, unit = c("year", "quarter", "month"), window) {
   unit <- match.arg(unit)
   lt <- as.POSIXlt(date); le <- as.POSIXlt(event_date)
   m <- (lt$year - le$year) * 12 + (lt$mon - le$mon) - (lt$mday < le$mday)
-  k <- floor(m / ifelse(unit == "year", 12, 3))
+  k <- floor(m / switch(unit, year = 12, quarter = 3, month = 1))
   pmin(pmax(k, window[1]), window[2])
 }
 
@@ -110,7 +110,7 @@ make_events <- function(ord) {
 }
 
 event_xlab <- function(ev) {
-  paste0(ifelse(ev$unit == "year", "Years", "Quarters"), " relative to ", ev$label,
+  paste0(switch(ev$unit, year = "Years", quarter = "Quarters", month = "Months"), " relative to ", ev$label,
          " (", format(ev$event_date), ")")
 }
 
@@ -148,12 +148,12 @@ es_post_avg <- function(fit, var) {
 # covariance of the treated coefficients is (near-)singular and the test is
 # invalid; the default is therefore ZCTA clustering. Returns NA if the
 # covariance is rank deficient (always the case at CZ grain, one unit per CZ).
-es_pretrend_p <- function(fit, var, cluster = ~zcta5) {
+es_pretrend_p <- function(fit, var, cluster = ~zcta5, min_k = -Inf) {
   nm <- names(coef(fit))
   pat <- paste0("^event_time::(-?[0-9]+):", var, "$")
   nm <- nm[grepl(pat, nm)]
   k <- as.integer(sub(pat, "\\1", nm))
-  pre <- nm[k < es_ref]
+  pre <- nm[k < es_ref & k > min_k]   # min_k: pass the pooled period to leave it out
   if (length(pre) == 0) return(NA_real_)
   V <- tryCatch(vcov(fit, vcov = cluster)[pre, pre, drop = FALSE], error = function(e) NULL)
   if (is.null(V) || qr(V)$rank < length(pre)) return(NA_real_)
@@ -163,10 +163,10 @@ es_pretrend_p <- function(fit, var, cluster = ~zcta5) {
 
 # Distance-from-zero of the pre-period coefficients (mean square), used for the
 # randomization-inference pre-trend test.
-es_pretrend_stat <- function(fit, var) {
+es_pretrend_stat <- function(fit, var, min_k = -Inf) {
   nm <- names(coef(fit))
   pat <- paste0("^event_time::(-?[0-9]+):", var, "$")
   nm <- nm[grepl(pat, nm)]
   k <- as.integer(sub(pat, "\\1", nm))
-  mean(coef(fit)[nm[k < es_ref]]^2)
+  mean(coef(fit)[nm[k < es_ref & k > min_k]]^2)
 }

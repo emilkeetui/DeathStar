@@ -1,0 +1,427 @@
+# Plan: ZCTA difference-in-differences and event studies for the Dallas ordinance and the HB 2127 repeal
+
+Status: draft for review, updated 2026-12-08. Nothing is built yet.
+
+## 1. Goal
+
+Estimate the effect of municipal heat ordinances on workers' comp medical
+billing with two designs, each estimated as a monthly event study and as a
+regular two-way fixed-effects difference-in-differences (DiD):
+
+| Design | Event | Treated | Event date |
+|---|---|---|---|
+| A. Dallas ordinance | Ordinance takes effect | Dallas ZCTAs | 2016-01-01 |
+| B. HB 2127 repeal | Ordinances pre-empted | Dallas and Austin ZCTAs | 2023-09-01 |
+
+Each design has one treatment date, so the two-way fixed-effects estimator has
+no staggered-timing bias and no heterogeneity-robust estimator is needed.
+
+This differs from the existing event study (`event_study_ordinances.R`,
+`es_zcta_panel.parquet`): there, suburbs are dropped in the main sample, the
+repeal window starts 2020-09-01, the event time is in years or quarters, and
+there is no DiD. That study is left unchanged.
+
+## 2. Data
+
+- **Input (read only):** `clean_dir/tx_zcta_daily_panel.parquet`, ZCTA x day,
+  2010-01-01 to 2026-03-17, 1,999 ZCTAs in total. There are 1,934 ZCTAs before
+  2020 and 1,989 from 2020 on (Census ZCTA redraw), so the panel is unbalanced.
+  ZCTA fixed effects absorb this.
+- **Outcomes:** institutional (SV2) bill counts only.
+  - `visits_inst_home`, keyed by the worker's home ZIP: primary.
+  - `visits_inst_fac`, keyed by the facility ZIP: secondary. 54% of facility
+    postal codes are missing, and many are billing addresses.
+  - Professional bills (`visits_prof_*`) are excluded because they are missing
+    for all of 2020.
+  - Institutional coverage runs 2010-01-01 to 2026-02-20. Days outside it are
+    NA and dropped.
+- **Ordinance dates:** read with `load_ordinance_dates()` (`es_config.R`) from
+  `raw_dir/ordinances/Anti-deathstar_ordinances.xlsx`, never hard-coded.
+  `hb2127_date` comes from `rd_config.R`.
+
+## 3. Treatment and control groups
+
+A ZCTA is "in" a city on a date if `in_<city>` is TRUE that day, meaning the
+ZCTA overlaps the city's boundary for that year. Groups are fixed at reference
+dates, so annexation does not move ZCTAs between groups during a window.
+
+**ZIP 75054 is dropped from both designs.** It joined the panel in 2020, when
+the ZCTAs were redrawn, already inside Dallas, so it was not treated from the
+Dallas event date.
+
+### Design A: Dallas ordinance
+
+- **Window:** 2010-01-01 to 2023-08-31 (the day before HB 2127).
+- **Treated:** in Dallas on 2016-01-01. 88 ZCTAs.
+- **Excluded:** in Austin on 2023-08-31 (54), in San Antonio on 2023-08-31
+  (69), and 75054.
+- **Control:** every other ZCTA. 1,787 ZCTAs.
+
+### Design B: HB 2127 repeal
+
+- **Window:** 2016-01-01 (both ordinances in force) to 2026-02-20 (end of
+  institutional data).
+- **Treated:** in Dallas or Austin on 2023-08-31, without 75054. 142 ZCTAs:
+  88 Dallas and 54 Austin.
+- **Excluded:** in San Antonio on 2023-08-31 (69), and 75054.
+- **Control:** every other ZCTA. 1,787 ZCTAs.
+
+Designs A and B end up with the same 1,787 controls.
+
+### Falsification check: San Antonio in design B
+
+- **Model:** the same as design B, with San Antonio's 69 city ZCTAs (in San
+  Antonio on 2023-08-31) as the "treated" group in place of Dallas and Austin.
+  Dallas and Austin city ZCTAs and 75054 are excluded.
+- **Controls:** the same 1,787 controls (1,506 without suburbs).
+- **What is run:** the same window, versions, models, outcomes, samples and
+  randomization inference as design B.
+- **Logic:** San Antonio's ordinance was in force for one day, so the repeal
+  removed almost nothing there. A San Antonio estimate close to the
+  Dallas/Austin estimate means the repeal estimate reflects a shared post-2023
+  change in billing, not the repeal.
+- **Reporting:** in the design B tables (section 6), not only in the log.
+
+### Robustness: no suburbs
+
+Also drop the non-city ZCTAs in the three city CZs: Dallas 423, Austin 482 and
+San Antonio 480. That is 281 ZCTAs, leaving **1,506 controls** in both designs;
+the treated groups are unchanged.
+
+Reason: outcomes are keyed by home ZIP, so a suburban resident who works in
+Dallas or Austin is covered by the ordinance but counted as a control. That
+biases the main estimate toward zero.
+
+### Boundary details checked (2026-12-08)
+
+- **ZIP 75040** was inside Dallas in 2010-2012 only. It is not in Dallas on
+  either reference date, so it is a control in the main sample. It lies in CZ
+  423, so the no-suburbs sample drops it.
+- **Austin and San Antonio:** every ZCTA ever inside either city is inside it
+  on 2023-08-31. Using 2023-08-31 as the reference date loses nothing.
+- **ZCTAs in more than one CZ:** 12 ZCTAs carry more than one `cz_id` across
+  boundary vintages. Each ZCTA gets one fixed `cz_id` per design, used for
+  clustering and randomization inference. It is the ZCTA's `cz_id` on the
+  event date. ZCTAs not yet in the panel on that date (2020-vintage ZCTAs in
+  design A) use their first observed `cz_id`. The no-suburbs rule drops
+  a ZCTA if any of its `cz_id` values is 423, 480 or 482. 4 of the 281
+  suburb ZCTAs also carry a CZ 475, 500 or 505 assignment, and they are
+  dropped as well.
+
+## 4. Specifications
+
+All models are Poisson (`fixest::fepois`), because the outcomes are daily
+counts with many zeros. They are fitted on daily observations, with standard
+errors clustered by CZ. ZCTA fixed effects are nested within CZ fixed
+effects, so they satisfy the project rule that models include CZ fixed
+effects.
+
+Each design is estimated in two versions:
+
+| Version | Treatment terms | Fixed effects |
+|---|---|---|
+| **Level** (no heat) | treatment x event time, or `treat_post` | `zcta5 + date` |
+| **Heat** (project Equation 1) | the level terms, plus the same terms interacted with temperature bins | `zcta5^tbin + date^tbin` |
+
+### 4.1 Treatment variables
+
+- **Dallas (A):** `treat_post = treated x (date >= 2016-01-01)`. This is
+  `city_ord` in the project's naming.
+- **Repeal (B):** `treat_post = treated x post_repeal`, where
+  `post_repeal = (date >= 2023-09-01)`. A positive coefficient means bills
+  rose once the ordinance stopped applying.
+- `treated` and `post` on their own are absorbed by the fixed effects.
+
+### 4.2 Event time
+
+Event time is counted in whole calendar months since the event date. Both
+event dates fall on the 1st of a month, so month 0 is the event month.
+
+- **Monthly (main):** `event_time_m`. Months -36 and earlier are pooled, as
+  are months +36 and later. Month -1 is the reference.
+- **Quarterly (robustness):** `event_time_q`. Quarters -12 and earlier are
+  pooled, as are quarters +12 and later (both 36 months). Quarter -1 is the
+  reference.
+
+| Design | Monthly coefficients | Quarterly coefficients |
+|---|---|---|
+| A (2010-01 to 2023-08) | <=-36, -35 ... -2, 0 ... 35, >=+36 | <=-12, -11 ... -2, 0 ... 11, >=+12 |
+| B (2016-01 to 2026-02) | <=-36, -35 ... -2, 0 ... 29 | <=-12, -11 ... -2, 0 ... 9 |
+
+Design B's post-period is 30 months, so its upper pool is never reached.
+February 2026 is a partial month (data end 2026-02-20).
+
+### 4.3 Level version
+
+```r
+# Event study
+fepois(y ~ i(event_time, treated, ref = -1) | zcta5 + date, cluster = ~cz_id)
+# DiD
+fepois(y ~ treat_post | zcta5 + date, cluster = ~cz_id)
+```
+
+### 4.4 Heat version (project Equation 1)
+
+**Temperature bins** use daily maximum temperature (`tmax_f`), following the
+project naming:
+- `tbin_low_80` (the reference bin)
+- `tbin_80_90`
+- `tbin_90_95`
+- `tbin_95_100`
+- `tbin_100_high`
+
+These are the same breaks as the existing study (`tbin_breaks` in
+`es_config.R`).
+
+```r
+# DiD
+fepois(y ~ treat_post + i(tbin, treat_post, ref = "tbin_low_80")
+       | zcta5^tbin + date^tbin, cluster = ~cz_id)
+# Event study
+fepois(y ~ i(event_time, treated, ref = -1)
+         + i(event_time, treated_tbin_80_90,   ref = -1)
+         + i(event_time, treated_tbin_90_95,   ref = -1)
+         + i(event_time, treated_tbin_95_100,  ref = -1)
+         + i(event_time, treated_tbin_100_high, ref = -1)
+       | zcta5^tbin + date^tbin, cluster = ~cz_id)
+```
+
+- **Coefficients.** `treat_post` is the effect on days below 80 F. The
+  coefficient π_k on `treat_post x tbin_k` is the additional effect on days
+  in bin k. The coefficients of interest are π for `tbin_95_100` and
+  `tbin_100_high`: the ordinance should lower bills on hot days, and the
+  repeal should raise them.
+- **Why the bin-specific fixed effects.** `zcta5^tbin` and `date^tbin` absorb
+  each ZCTA's own response to temperature and any statewide change in the
+  heat response over time. Without them, π_k would also pick up the pre-period
+  gap in heat response between treated and control ZCTAs (`treated x tbin`)
+  and statewide changes after the event (`post x tbin`). This is the
+  difference-in-differences version of Equation 1, as in the existing
+  `fit_tbins()`.
+- **Thin cells.** In winter months, treated ZCTAs have no days at or above
+  95 F. Monthly event-time coefficients for the hot bins are therefore
+  unidentified in those months and dropped. This is expected, not an error.
+  The plots show the hot-bin coefficients only where they are identified, and
+  the log reports how many treated ZCTA-days fall in each bin and period.
+
+### 4.5 Event-study summaries
+
+- **Post-period average.** For each coefficient series (level, or π_k for a
+  bin), report a weighted average of the post-period coefficients. The
+  weights are the number of treated ZCTA-days in each period, counting only
+  days in that bin for π_k.
+  - The pooled +36 period therefore counts in proportion to its length,
+    rather than as one period.
+  - For the hot bins, months with no hot days get no weight, which avoids the
+    erratic winter coefficients the existing study found.
+  - This replaces the equal-weight `es_post_avg()`. Its standard error comes
+    from the full covariance matrix.
+- **Pre-trend test.** A joint Wald test on the pre-period coefficients,
+  excluding the pooled -36 period. It uses ZCTA-clustered covariance, because
+  the CZ-clustered matrix is singular with one or two treated CZs.
+
+## 5. Inference
+
+CZ-clustered standard errors are reported as required, but there is one
+treated CZ in A and two in B, so they are unreliable. The p-values to rely on
+come from **randomization inference**, done the same way as `run_ri()` in the
+existing study:
+
+1. **Placebo pool:** the 46 control CZs, meaning all CZs except 423, 480 and
+   482.
+2. **Placebo treatment:** each placebo CZ's ZCTAs are treated in turn. The
+   real treated ZCTAs and the excluded ZCTAs are left out of the placebo fits.
+   In the main design, suburbs in CZs 423, 480 and 482 stay in as controls.
+3. **Statistics:**
+
+   | Version | DiD statistic | Event-study statistic |
+   |---|---|---|
+   | Level | `treat_post` coefficient | Weighted post-period average and pre-trend statistic |
+   | Heat | π for `tbin_95_100` and π for `tbin_100_high`, each tested separately | Weighted post-period average of each, and pre-trend statistic |
+
+   Two-sided p = (1 + #|placebo| >= |actual|) / (1 + n). The smallest
+   attainable value is 1/47 = 0.021.
+4. **Grain and fixed effects.** Refits use cells with a `log(n_days)` offset,
+   as in the existing code.
+
+   | Version | Cell | Fixed effects |
+   |---|---|---|
+   | Level | ZCTA x calendar month | `zcta5 + month` |
+   | Heat | ZCTA x calendar month x bin | `zcta5^tbin + month^tbin` |
+
+   - A cell containing any NA day drops out.
+   - The actual estimate is refitted at the same grain, so actual and placebo
+     estimates are comparable.
+   - Both event dates fall on the 1st of a month, so event time and
+     `treat_post` are constant within a month cell.
+   - All event-study and DiD models get randomization inference, including
+     the quarterly event studies and the San Antonio check.
+5. **Plots:** each event-study plot shows the placebo 5th-95th percentile
+   band in grey.
+
+## 6. Outputs
+
+The full set is:
+- 3 treatment groups (Dallas for design A; Dallas/Austin and San Antonio for
+  design B)
+- x 2 versions (`level`, `heat`)
+- x 2 outcomes (`inst_home`, `inst_fac`)
+- x 2 samples (`main`, `nosub`)
+- x 3 models (monthly event study, quarterly event study, DiD)
+- = 72 daily fits, each with 46 placebo refits.
+
+The file-name token `{design}` takes three values: `dallas`, `repeal` and
+`repeal_sa`.
+
+| Output | Contents |
+|---|---|
+| `output/figures/did_es_{design}_{version}_{outcome}_{month,quarter}[_nosub].png` | Event-study plots with the randomization-inference band. The heat version has one panel per bin |
+| `output/tables/did_es_{design}_{version}_{outcome}_{month,quarter}[_nosub]_coefs.csv` | Event-time coefficients, with a bin column for the heat version |
+| `output/tables/did_dallas_{version}.tex` | Columns: outcome x sample (4) |
+| `output/tables/did_repeal_{version}.tex` | Columns: outcome x sample x group: Dallas/Austin, then San Antonio (8) |
+| `intermediate_dir/logs/did_ordinances.log` | Group counts, sample sizes, treated ZCTA-days per bin and period, timings, package versions |
+
+**Table rows:**
+- DiD coefficient(s): estimate, CZ-clustered SE, `exp(b) - 1` as a percent
+  change, randomization-inference p.
+- Event-study weighted post-period average from the monthly and quarterly
+  models, with randomization-inference p.
+- Pre-trend p values: Wald, and randomization inference.
+- Observations.
+- Treated and control ZCTAs and CZs.
+
+The heat tables report the `tbin_95_100` and `tbin_100_high` rows. The other
+bins go in the coefficient CSVs.
+
+Table notes must state:
+- the expected signs (section 7.2);
+- that CZ-clustered SEs rest on one or two treated clusters, and the
+  randomization-inference p is the one to rely on;
+- that the San Antonio column is a falsification check, expected to be about
+  zero.
+
+## 7. Implementation details
+
+### 7.1 Files
+
+1. **`DeathStar/build/build_did_panel.R`** writes the new file
+   `intermediate_dir/did_zcta_panel.parquet`. The existing
+   `es_zcta_panel.parquet` is not touched.
+   - **Columns:** `zcta5`, `date`, `cz_id_dallas`, `cz_id_repeal` (fixed CZ
+     per design, section 3), `visits_inst_home`, `visits_inst_fac`,
+     `inst_covered`, `tmax_f`, `tbin`.
+   - **Group codes:** `grp_did_dallas`, `grp_did_repeal`, `grp_did_repeal_sa`,
+     and a `_nosub` version of each. 1 = treated, 0 = control, NA = excluded.
+   - **Count check:** stop with an error unless the distinct-ZCTA counts over
+     the whole panel, before any date window is applied, are exactly:
+
+     | Group column | Treated | Control |
+     |---|---|---|
+     | `grp_did_dallas` | 88 | 1,787 |
+     | `grp_did_repeal` | 142 | 1,787 |
+     | `grp_did_repeal_sa` | 69 | 1,787 |
+     | each `_nosub` version | unchanged | 1,506 |
+
+     Also stop if 75054 has any non-NA code, or if any city ZCTA (Dallas,
+     Austin or San Antonio) is coded 0 in any group column. Fewer ZCTAs will have data
+     inside each window; log those counts, but do not check them.
+   - **Skip rule:** the script skips the build if the output exists, as
+     `build_es_panel.R` does.
+   - **Sources:** `tmax_f = tmax * 9/5 + 32`. `tbin` is a factor with levels
+     `tbin_low_80`, `tbin_80_90`, `tbin_90_95`, `tbin_95_100`,
+     `tbin_100_high`, from `tbin_breaks` in `es_config.R` with `right = FALSE`.
+2. **`DeathStar/analysis/es_config.R`** changes:
+   - Add `"month"` to `event_time()`, returning whole months (the existing
+     `m` before flooring).
+   - Before and after the edit, call `event_time()` with the existing year
+     and quarter arguments on every date from 2010-01-01 to 2026-03-17.
+     Results must be identical: the existing study must not change.
+3. **`DeathStar/analysis/did_ordinances.R`** runs the estimation, inference,
+   figures and tables.
+   - **Reuse:** `es_coefs()`, `es_pretrend_p()` and `es_pretrend_stat()` are
+     already in `es_config.R`. `es_plot()`, `collapse_month()` and the
+     `run_ri()` pattern are in `event_study_ordinances.R`. If one of those is
+     needed in both scripts, move it into `es_config.R` rather than copying
+     it, and confirm that `event_study_ordinances.R` still finds it.
+   - **Pre-period exclusion:** the existing pre-trend helpers select event
+     times < 0. Pass the pooled -36 (or -12) period to exclude.
+   - **Heat event study:** build `treated_<bin> = treated * (tbin == <bin>)`
+     for the four non-reference bins, then use one
+     `i(event_time, treated_<bin>, ref = -1)` term per bin.
+   - **Heat DiD:** use `i(tbin, treat_post, ref = "tbin_low_80")`.
+   - **Weighted post-period average:** weights are treated ZCTA-days with a
+     non-NA outcome in each post period, counted within the bin for π_k.
+     Coefficients that fixest drops (unidentified) get weight 0. SE is
+     `sqrt(w' V w)`, with the weights summing to 1.
+   - **Inference:** cluster by `cz_id_dallas` or `cz_id_repeal`.
+4. **Run and document:**
+   - Add a step to `analysis/run_san_antonio_rd.R` and `run_all.sh`.
+   - Add a section to `analysis/README.md`.
+   - Add a line for the new intermediate file to `DATA.md`.
+
+### 7.2 Expected signs (fixed before running)
+
+| Design | Level | Hot bins (95-100, 100+) |
+|---|---|---|
+| Dallas adoption | Negative | Negative |
+| Repeal, Dallas/Austin | Positive | Positive |
+| Repeal, San Antonio | About 0 | About 0 |
+
+### 7.3 Environment
+
+- R 4.6.1. `Rscript` is not on PATH; use
+  `"/c/Program Files/R/R-4.6.1/bin/Rscript.exe"` (Git Bash).
+- Run from the repo root (`Z:/ek559/DeathStar`), because the scripts source
+  `DeathStar/utils/project_paths.R` with relative paths.
+- Packages: `fixest`, `arrow`, `dplyr`, `ggplot2`, `readxl`. These are already
+  used by the existing study.
+
+## 8. Cost and run time: stop points
+
+Run in this order. Stop and report to the user at each **STOP**.
+
+1. Build the panel (about 2-3 minutes, about 200 MB; `build_es_panel.R` took
+   2.3 minutes for a similar file). Check that the log's group counts match
+   section 7.1.
+2. **Benchmark** on a 1% ZCTA sample, with treated ZCTAs always kept: one
+   daily fit of each model x version, and one month-grain refit of each.
+   Extrapolate to 72 daily fits and 72 x 46 refits.
+3. **STOP:** report the estimated total time. If it is more than 10 minutes,
+   wait for approval (CLAUDE.md).
+4. Run the full set. Before calling the run finished, check that:
+   - every output file in section 6 exists;
+   - no table cell is NA except the documented unidentified hot-bin months;
+   - the monthly and quarterly level post-period averages have the same sign
+     and are within a factor of about 2 of each other.
+   If any check fails, **STOP** and report it; do not tune the design to fix
+   it.
+5. Report the results against the expected signs in section 7.2, including
+   when they disagree. Do not change the specification after seeing the
+   results.
+
+## 9. Branch and git
+
+- The current branch is `r-port-rd-analysis`. Create `did-ordinances` from it,
+  since the code reuses this branch's event study.
+- Untracked files on the branch (`output/tables/rd_diff_in_disc_summary_*.xlsx`,
+  `lit/`, `box_folder_structure/`, `.claude/`, `PLAN_rd_r_port.md`) are not
+  part of this work. Do not commit them.
+- Commit this plan and the new scripts and outputs only. Changes reach `main`
+  through a pull request.
+
+## 10. Decisions (2026-12-08)
+
+1. ZIP 75054 is dropped from both designs.
+2. Windows: A is 2010-01-01 to 2023-08-31; B is 2016-01-01 to 2026-02-20.
+3. Main sample: controls are all ZCTAs outside the three cities. Robustness:
+   no suburbs.
+4. Each design gets an event study and a regular DiD.
+5. Institutional bills only. Professional bills are excluded because of the
+   2020 gap.
+6. Monthly event time, pooled at -36 and +36 months. Quarterly event time is
+   the robustness check.
+7. Two versions per design: level (no heat) and heat (temperature-bin
+   interactions, as in Equation 1).
+8. No other robustness checks for now: no `log1p` OLS and no placebo date.
+9. The San Antonio falsification check in design B is kept and reported in
+   the tables.

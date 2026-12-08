@@ -63,6 +63,7 @@ Reproducible from scripts; upload only what a teammate needs. Notable files:
 | `health_visits/visit_counts_long.parquet` | `prism/15_aggregate_health_visits.py` (reads the full TDI files) |
 | `tx_cz_daily_panel_hi.parquet`, `tx_cz_daily_panel_hi.dta` | CZ panel plus Fahrenheit temps, NWS heat index and day of week (`.dta` keeps Stata variable labels) | `build/add_heat_index_cz.R` |
 | `es_zcta_panel.parquet` | ZCTA x day estimation panel for the ordinance event studies: heat index, hot-day and tmax-bin variables, treated / control / dropped group codes per event (about 10M rows, 200 MB) | `build/build_es_panel.R` |
+| `did_zcta_panel.parquet` | ZCTA x day panel for the Dallas-ordinance and HB 2127 repeal DiD / event studies: institutional bill counts, fixed CZ per design, temperature bins, treated / control group codes with and without suburbs (about 11.5M rows, 130 MB) | `build/build_did_panel.R` |
 | `logs/` | Text logs of the RD analysis scripts and package versions | `analysis/*.R`, `figures/*.R` |
 | `cz_shapefiles/`, `county_shapefiles/`, `zcta_shapefiles/`, `city_shapefiles/` | `02`, `02b`, `11`, `30` |
 
@@ -74,6 +75,7 @@ Newest first. One line per upload: date, file(s), what changed, who.
 
 | Date | File(s) | Change | Who |
 |---|---|---|---|
+| 2026-12-08 | `did_zcta_panel.parquet` (intermediate) | New: ZCTA estimation panel for the DiD / monthly event studies of the Dallas ordinance and the repeal | EK |
 | 2026-10-27 | `es_zcta_panel.parquet` (intermediate) | New: ZCTA estimation panel for the ordinance event studies | EK |
 | 2026-10-27 | `raw_dir/ordinances/Anti-deathstar_ordinances.xlsx` | Copied into `raw_dir` by EK; now read by the event-study code | EK |
 | 2026-10-26 | `tx_cz_daily_panel_hi.{parquet,dta}` (intermediate) | New: heat index added to the CZ panel (R port of the co-authors' 0a.do) | EK |
