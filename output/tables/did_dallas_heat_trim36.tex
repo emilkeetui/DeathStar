@@ -1,0 +1,34 @@
+\begin{tabular}{lcccc}
+\toprule
+ & Home ZIP, all controls & Home ZIP, no suburbs & Facility ZIP, all controls & Facility ZIP, no suburbs \\
+\midrule
+\multicolumn{5}{l}{\emph{Below 80 F}} \\
+DiD coefficient (treated x post) & -0.054 (0.026) & -0.042 (0.030) & -0.018 (0.036) & 0.004 (0.040) \\
+  percent change & -5.2\% & -4.1\% & -1.8\% & 0.4\% \\
+  randomization-inference p & 0.745 & 0.787 & 0.978 & 0.978 \\
+Event study, annual: post average & -0.091 (0.019) & -0.089 (0.023) & -0.153 (0.034) & -0.142 (0.038) \\
+  randomization-inference p & 0.489 & 0.532 & 0.511 & 0.556 \\
+  pre-trend Wald p (ZCTA-clustered) & 0.009 & 0.002 & 0.034 & 0.020 \\
+  pre-trend randomization-inference p & 0.809 & 0.681 & 0.378 & 0.311 \\
+\multicolumn{5}{l}{\emph{95-100 F}} \\
+DiD coefficient (treated x post) & 0.006 (0.031) & -0.016 (0.030) & -0.031 (0.032) & -0.032 (0.040) \\
+  percent change & 0.6\% & -1.6\% & -3.1\% & -3.1\% \\
+  randomization-inference p & 0.894 & 0.830 & 0.844 & 0.800 \\
+Event study, annual: post average & 0.025 (0.031) & -0.005 (0.024) & 0.038 (0.037) & 0.022 (0.034) \\
+  randomization-inference p & 0.830 & 0.830 & 0.978 & 0.956 \\
+  pre-trend Wald p (ZCTA-clustered) & 0.266 & 0.198 & 0.076 & 0.214 \\
+  pre-trend randomization-inference p & 0.979 & 0.915 & 0.889 & 0.911 \\
+\multicolumn{5}{l}{\emph{100 F and above}} \\
+DiD coefficient (treated x post) & 0.013 (0.068) & -0.018 (0.082) & -0.044 (0.071) & -0.034 (0.094) \\
+  percent change & 1.3\% & -1.8\% & -4.3\% & -3.3\% \\
+  randomization-inference p & 0.894 & 1.000 & 0.953 & 0.953 \\
+Event study, annual: post average & -0.047 (0.062) & -0.080 (0.070) & 0.012 (0.062) & 0.012 (0.059) \\
+  randomization-inference p & 0.809 & 0.766 & 0.907 & 0.907 \\
+  pre-trend Wald p (ZCTA-clustered) & 0.180 & 0.086 & 0.534 & 0.686 \\
+  pre-trend randomization-inference p & 0.787 & 0.787 & 1.000 & 1.000 \\
+Observations (ZCTA-days) & 3815483 & 3240126 & 1476026 & 1282358 \\
+Treated ZCTAs / CZs & 88 / 1 & 88 / 1 & 88 / 1 & 88 / 1 \\
+Control ZCTAs / CZs & 1722 / 49 & 1450 / 46 & 1722 / 49 & 1450 / 46 \\
+\bottomrule
+\multicolumn{5}{p{0.95\textwidth}}{\footnotesize Dallas ordinance (effective 2016-01-01), window 2013-01-01 to 2018-12-31. Poisson fixed-effects regressions of institutional bill counts, ZCTA and date fixed effects by temperature bin (ZCTA x bin, date x bin). Estimates are on a log scale; SE clustered by commuting zone in parentheses. Hot-day rows are the extra effect on days in that bin relative to days below 80 F. The heat event study uses annual event time (years -3 to 2, reference year -1) because the reference month or quarter has no treated days in some temperature bins; hot-bin rows are the extra effect relative to days below 80 F; with two pre-years the pre-trend tests are weak. Few treated clusters: the randomization-inference p (placebo treatment assigned to each of the 46 control CZs, month grain) is the reliable one; its smallest attainable value is 1/47 = 0.021. Expected signs: negative.} \\
+\end{tabular}
