@@ -1,0 +1,665 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\graphicspath{{output/figures/}{../output/figures/}}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{amsmath,amssymb}
+\usepackage{url}
+\usepackage[nohyphen]{underscore} % run 1 heat-table captions contain an unescaped "_"
+\usepackage{pdflscape}
+\usepackage{float}
+\usepackage{hyperref}
+
+\makeatletter
+\def\input@path{{output/tables/}{../output/tables/}}
+\makeatother
+
+\title{ZCTA difference-in-differences and event studies:\\Dallas heat ordinance and HB 2127 repeal\\[0.5em]\large Specifications, tables and figures}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\noindent This document collects the estimating equations, tables and figures
+produced by \path{DeathStar/analysis/did_ordinances.R}, as specified in
+\path{DeathStar/analysis/PLAN_did_ordinances.md}. It reports two runs:
+\begin{itemize}
+  \item \textbf{Run 1}: full design windows, with event-time ends pooled at
+    36 months (12 quarters). Level event studies, level DiD and heat DiD.
+  \item \textbf{Run 2}: sample trimmed to 36 months either side of the event
+    date, with no pooling. Level event studies, level DiD, heat DiD and an
+    annual heat event study.
+\end{itemize}
+It contains no interpretation of the estimates.
+
+\tableofcontents
+\clearpage
+
+% ======================================================================
+\section{Data, designs and samples}
+
+\paragraph{Unit and outcomes.} The unit is ZCTA $z$ $\times$ day $t$, from
+\texttt{did\_zcta\_panel.parquet}. Outcomes are daily counts of institutional
+(SV2) workers' compensation bills:
+\begin{itemize}
+  \item \texttt{visits\_inst\_home}: keyed by the worker's home ZIP (``home ZIP'');
+  \item \texttt{visits\_inst\_fac}: keyed by the facility ZIP (``facility ZIP'').
+\end{itemize}
+Days outside institutional coverage (2010-01-01 to 2026-02-20) are missing and dropped.
+
+\paragraph{Temperature bins.} $T_{zt}$ is daily maximum temperature in
+\textdegree F (\texttt{tmax\_f} $= \tfrac{9}{5}\,$\texttt{tmax}$\,+ 32$). The bin
+$b(z,t)$ is one of five left-closed intervals:
+\[
+  [-\infty, 80),\ [80, 90),\ [90, 95),\ [95, 100),\ [100, \infty).
+\]
+The first, below 80\textdegree F, is the reference bin. $\mathcal{B}'$ denotes
+the other four.
+
+\paragraph{Designs.} Each design has a single event date $E$. $D_z = 1$ for
+treated ZCTAs and $0$ for controls. Group membership is fixed at reference
+dates. ZIP 75054 is excluded from all designs.
+
+\begin{table}[H]
+\centering
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lllll}
+\toprule
+Design & Event date $E$ & Treated ($D_z = 1$) & Excluded & Controls \\
+\midrule
+A. Dallas ordinance & 2016-01-01 & In Dallas on 2016-01-01 (88) & Austin, San Antonio city ZCTAs; 75054 & 1,787 \\
+B. HB 2127 repeal & 2023-09-01 & In Dallas or Austin on 2023-08-31 (142) & San Antonio city ZCTAs; 75054 & 1,787 \\
+B$'$. San Antonio (falsification) & 2023-09-01 & In San Antonio on 2023-08-31 (69) & Dallas, Austin city ZCTAs; 75054 & 1,787 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\caption{Treatment and control groups (distinct ZCTAs over the whole panel).
+The no-suburbs sample also drops non-city ZCTAs in CZs 423, 480 and 482,
+leaving 1,506 controls in every design. Counts with data inside each window
+are reported in the tables.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Design & Run 1 window & Run 2 window (trimmed) \\
+\midrule
+A. Dallas ordinance & 2010-01-01 to 2023-08-31 & 2013-01-01 to 2018-12-31 \\
+B, B$'$. HB 2127 repeal & 2016-01-01 to 2026-02-20 & 2020-09-01 to 2026-02-20 \\
+\bottomrule
+\end{tabular}
+\caption{Estimation windows. Run 2 keeps days $t$ with
+$E - 36\text{ months} \le t < E + 36\text{ months}$, intersected with the run 1 window.}
+\end{table}
+
+\paragraph{Commuting zones.} Each ZCTA has one fixed commuting zone $c(z)$ per
+design: its CZ on the event date, or its first observed CZ if it enters the
+panel later. Standard errors are clustered by $c(z)$.
+
+% ======================================================================
+\section{Event time}
+
+Let $m(t)$ be the number of whole calendar months from $E$ to $t$. Both event
+dates fall on the first of a month, so month 0 is the event month. Event time is
+\[
+  k^{M}(t) = m(t), \qquad
+  k^{Q}(t) = \left\lfloor m(t)/3 \right\rfloor, \qquad
+  k^{Y}(t) = \left\lfloor m(t)/12 \right\rfloor .
+\]
+The reference period is $k = -1$ in every model.
+
+\begin{itemize}
+  \item \textbf{Run 1:} $k^{M}$ is censored to $[-36, 36]$ and $k^{Q}$ to
+    $[-12, 12]$. The end points pool all earlier or later periods.
+  \item \textbf{Run 2:} nothing is censored. Months run from $-36$ to $35$
+    (Dallas) or $-36$ to $29$ (repeal); quarters from $-12$ to $11$ or $-12$ to $9$;
+    years from $-3$ to $2$. For the repeal designs, year 2 is September 2025 to
+    February 2026.
+\end{itemize}
+
+% ======================================================================
+\section{Estimating equations}
+
+All models are Poisson pseudo-maximum-likelihood regressions
+(\texttt{fixest::fepois}) on daily observations, with standard errors clustered
+by commuting zone. ZCTA fixed effects are nested within commuting zones.
+$y_{zt}$ is the outcome and $\mathrm{Post}_t = \mathbf{1}[t \ge E]$.
+
+\subsection{Level event study (runs 1 and 2; monthly and quarterly)}
+\begin{equation}
+  \log \mathbb{E}[y_{zt}] = \sum_{k \ne -1} \beta_k \, D_z \, \mathbf{1}[k(t) = k]
+  + \alpha_z + \delta_t ,
+  \label{eq:es_level}
+\end{equation}
+with $k(t) = k^{M}(t)$ or $k^{Q}(t)$.
+
+\subsection{Level difference-in-differences (runs 1 and 2)}
+\begin{equation}
+  \log \mathbb{E}[y_{zt}] = \beta \, D_z \mathrm{Post}_t + \alpha_z + \delta_t .
+  \label{eq:did_level}
+\end{equation}
+
+\subsection{Heat difference-in-differences (runs 1 and 2)}
+\begin{equation}
+  \log \mathbb{E}[y_{zt}] = \beta \, D_z \mathrm{Post}_t
+  + \sum_{b \in \mathcal{B}'} \pi_b \, D_z \mathrm{Post}_t \, \mathbf{1}[b(z,t) = b]
+  + \alpha_{z,b(z,t)} + \delta_{t,b(z,t)} .
+  \label{eq:did_heat}
+\end{equation}
+$\beta$ is the coefficient for days below 80\textdegree F (table row ``Below 80 F'');
+$\pi_b$ is the additional coefficient for days in bin $b$, relative to days below
+80\textdegree F. The fixed effects are ZCTA $\times$ bin and date $\times$ bin.
+
+\subsection{Annual heat event study (run 2 only)}
+\begin{equation}
+  \log \mathbb{E}[y_{zt}] = \sum_{k \ne -1} \theta_k \, D_z \, \mathbf{1}[k^{Y}(t) = k]
+  + \sum_{b \in \mathcal{B}'} \sum_{k \ne -1} \pi_{b,k} \, D_z \, \mathbf{1}[b(z,t) = b] \, \mathbf{1}[k^{Y}(t) = k]
+  + \alpha_{z,b(z,t)} + \delta_{t,b(z,t)} .
+  \label{eq:es_heat}
+\end{equation}
+$\theta_k$ is the coefficient for days below 80\textdegree F in year $k$;
+$\pi_{b,k}$ is the additional coefficient for days in bin $b$ in year $k$,
+relative to days below 80\textdegree F. Each series is normalised to year $-1$.
+Monthly and quarterly heat event studies are not estimated.
+
+\subsection{Event-study summaries}
+
+\paragraph{Weighted post-period average.} For a coefficient series
+$\{\gamma_k\}$ ($\beta_k$, $\theta_k$ or $\pi_{b,k}$),
+\[
+  \bar{\gamma}_{\text{post}} = \sum_{k \ge 0} w_k \gamma_k , \qquad
+  w_k = \frac{N_k}{\sum_{j \ge 0} N_j} , \qquad
+  \mathrm{SE}(\bar{\gamma}_{\text{post}}) = \sqrt{w' V w} ,
+\]
+where $N_k$ is the number of treated ZCTA-days with a non-missing outcome in
+period $k$. For $\theta_k$ only days below 80\textdegree F are counted, and for
+$\pi_{b,k}$ only days in bin $b$. Coefficients dropped as unidentified get
+$w_k = 0$. $V$ is the CZ-clustered covariance matrix of the post-period
+coefficients.
+
+\paragraph{Pre-trend Wald test.} $H_0$: $\gamma_k = 0$ for all $k \in K_{\text{pre}}$,
+using a ZCTA-clustered covariance matrix. Here $K_{\text{pre}} = \{k : k_{\min} < k < -1\}$:
+\begin{itemize}
+  \item run 1: $k_{\min} = -36$ (monthly) or $-12$ (quarterly), so the pooled end is excluded;
+  \item run 2: $k_{\min} = -\infty$, so every pre-period coefficient is included
+    (years $-3$ and $-2$ in the annual model).
+\end{itemize}
+
+\paragraph{Pre-trend statistic for randomization inference.}
+$S_{\text{pre}} = |K_{\text{pre}}|^{-1} \sum_{k \in K_{\text{pre}}} \gamma_k^2$.
+
+% ======================================================================
+\section{Randomization inference}
+
+\paragraph{Cells.} For randomization inference the data are collapsed to cells
+of ZCTA $\times$ calendar month (level) or ZCTA $\times$ calendar month $\times$
+bin (heat). $Y$ is the sum of bills in the cell and $n$ the number of days.
+A cell with any missing day is dropped. Equations
+(\ref{eq:es_level})--(\ref{eq:es_heat}) are re-estimated at this grain:
+\begin{itemize}
+  \item the date fixed effects $\delta_t$ ($\delta_{t,b}$) are replaced with
+    month fixed effects $\lambda_{m}$ ($\lambda_{m,b}$);
+  \item $\log n$ is included as an offset.
+\end{itemize}
+The actual estimate $T$ is re-estimated at the same grain.
+
+\paragraph{Placebos.} Treated ZCTAs are removed. For each commuting zone $c$ in
+the placebo pool $\mathcal{P}$ (all CZs except 423, 480 and 482; $|\mathcal{P}| = 46$),
+set $D_z = \mathbf{1}[c(z) = c]$ and re-estimate to obtain $T_c$. Placebo
+fits that cannot be estimated are dropped, and $n_{\mathcal{P}}$ is the number
+that remain.
+
+\paragraph{p-values.} For coefficients and post-period averages (two-sided):
+\[
+  p = \frac{1 + \sum_{c} \mathbf{1}\big[|T_c| \ge |T|\big]}{1 + n_{\mathcal{P}}} .
+\]
+For the pre-trend statistic (one-sided):
+\[
+  p = \frac{1 + \sum_{c} \mathbf{1}\big[S_{\text{pre},c} \ge S_{\text{pre}}\big]}{1 + n_{\mathcal{P}}} .
+\]
+The grey band in each event-study figure is the 5th--95th percentile of the
+placebo event-time coefficients.
+
+\paragraph{Number of placebo fits estimated.}
+\begin{itemize}
+  \item Run 1: 46 in every model.
+  \item Run 2, home ZIP: 46 in every model.
+  \item Run 2, facility ZIP: 44 (Dallas) and 45 (repeal and San Antonio). These
+    commuting zones have zero facility-ZIP bills in the trimmed window, so their
+    placebo fits are not estimated: CZs 510 and 514 for Dallas, CZ 510 for the
+    repeal.
+\end{itemize}
+
+\paragraph{Annual heat coefficients with $|\hat\gamma| > 2$.} The plan
+(section 12.4) flags annual heat coefficients that are missing or larger than 2
+in absolute value. Two of the 360 exceed this threshold, both for San Antonio,
+facility ZIP, $\pi_{100+,\,-3}$: $-9.466$ (SE 0.173; all controls) and $-9.574$
+(SE 0.186; no suburbs). No coefficient is missing.
+
+\paragraph{Run 1 and run 2 level event-study coefficients.} For
+$-36 < k < 30$ (monthly), the run 1 and run 2 coefficient estimates agree to
+within $10^{-11}$ in the files compared (repeal and Dallas, home ZIP; San
+Antonio, facility ZIP). They differ at the pooled end point $k = -36$.
+
+% ======================================================================
+\section{Pre-specified expected signs}
+
+These signs were recorded in the plan (section 7.2) before any estimation.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Design & Level & Hot bins (95--100, 100+) \\
+\midrule
+Dallas adoption & Negative & Negative \\
+Repeal, Dallas and Austin & Positive & Positive \\
+Repeal, San Antonio & About 0 & About 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================================================================
+\clearpage
+\section{Tables}
+
+\subsection{Run 1: full window, pooled ends}
+
+\begin{table}[H]
+\centering
+\caption{Dallas ordinance, level (run 1). File: \texttt{did\_dallas\_level.tex}.}
+\begin{adjustbox}{max width=\linewidth}
+\input{did_dallas_level.tex}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Dallas ordinance, heat (run 1). File: \texttt{did\_dallas\_heat.tex}.}
+\begin{adjustbox}{max width=\linewidth}
+\input{did_dallas_heat.tex}
+\end{adjustbox}
+\end{table}
+
+\begin{landscape}
+\begin{table}[H]
+\centering
+\caption{HB 2127 repeal, level (run 1). File: \texttt{did\_repeal\_level.tex}.}
+\begin{adjustbox}{max width=\linewidth}
+\input{did_repeal_level.tex}
+\end{adjustbox}
+\end{table}
+\end{landscape}
+
+\begin{landscape}
+\begin{table}[H]
+\centering
+\caption{HB 2127 repeal, heat (run 1). File: \texttt{did\_repeal\_heat.tex}.}
+\begin{adjustbox}{max width=\linewidth}
+\input{did_repeal_heat.tex}
+\end{adjustbox}
+\end{table}
+\end{landscape}
+
+\subsection{Run 2: trimmed to $\pm$36 months}
+
+\begin{table}[H]
+\centering
+\caption{Dallas ordinance, level (run 2). File: \texttt{did\_dallas\_level\_trim36.tex}.}
+\begin{adjustbox}{max width=\linewidth}
+\input{did_dallas_level_trim36.tex}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Dallas ordinance, heat (run 2). File: \texttt{did\_dallas\_heat\_trim36.tex}.}
+\begin{adjustbox}{max width=\linewidth, max totalheight=0.85\textheight}
+\input{did_dallas_heat_trim36.tex}
+\end{adjustbox}
+\end{table}
+
+\begin{landscape}
+\begin{table}[H]
+\centering
+\caption{HB 2127 repeal, level (run 2). File: \texttt{did\_repeal\_level\_trim36.tex}.}
+\begin{adjustbox}{max width=\linewidth}
+\input{did_repeal_level_trim36.tex}
+\end{adjustbox}
+\end{table}
+\end{landscape}
+
+\begin{landscape}
+\begin{table}[H]
+\centering
+\caption{HB 2127 repeal, heat (run 2). File: \texttt{did\_repeal\_heat\_trim36.tex}.}
+\begin{adjustbox}{max width=\linewidth, max totalheight=0.8\textheight}
+\input{did_repeal_heat_trim36.tex}
+\end{adjustbox}
+\end{table}
+\end{landscape}
+
+% ======================================================================
+\clearpage
+\section{Figures}
+
+Each event-study figure plots the coefficients with 95\% confidence intervals
+(CZ-clustered), the placebo 5th--95th percentile band in grey, and a dashed line
+between periods $-1$ and $0$. Coefficient tables are in the matching
+\texttt{output/tables/*\_coefs.csv} files.
+
+
+\subsection{Run 1 (full window, pooled ends): level event studies}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_month.png}
+  \caption{Run 1. Dallas ordinance: level event study, home ZIP, all controls, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_month.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_quarter.png}
+  \caption{Run 1. Dallas ordinance: level event study, home ZIP, all controls, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_quarter.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_month_nosub.png}
+  \caption{Run 1. Dallas ordinance: level event study, home ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_month\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_quarter_nosub.png}
+  \caption{Run 1. Dallas ordinance: level event study, home ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_quarter\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_month.png}
+  \caption{Run 1. Dallas ordinance: level event study, facility ZIP, all controls, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_month.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_quarter.png}
+  \caption{Run 1. Dallas ordinance: level event study, facility ZIP, all controls, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_quarter.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_month_nosub.png}
+  \caption{Run 1. Dallas ordinance: level event study, facility ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_month\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_quarter_nosub.png}
+  \caption{Run 1. Dallas ordinance: level event study, facility ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_quarter\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_month.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_month.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_quarter.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_quarter.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_month_nosub.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_month\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_quarter_nosub.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_quarter\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_month.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_month.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_quarter.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_quarter.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_month_nosub.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_month\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_quarter_nosub.png}
+  \caption{Run 1. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_quarter\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_month.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_month.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_quarter.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_quarter.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_month_nosub.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_month\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_quarter_nosub.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_quarter\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_month.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_month.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_quarter.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_quarter.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_month_nosub.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_month\_nosub.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_quarter_nosub.png}
+  \caption{Run 1. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_quarter\_nosub.png}.}
+\end{figure}
+
+\clearpage
+\subsection{Run 2 (trimmed to $\pm$36 months): level event studies}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_month_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, home ZIP, all controls, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_month\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_quarter_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, home ZIP, all controls, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_quarter\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_month_nosub_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, home ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_month\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_home_quarter_nosub_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, home ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_home\_quarter\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_month_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, facility ZIP, all controls, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_month\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_quarter_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, facility ZIP, all controls, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_quarter\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_month_nosub_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, facility ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_month\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_level_visits_inst_fac_quarter_nosub_trim36.png}
+  \caption{Run 2. Dallas ordinance: level event study, facility ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_dallas\_level\_visits\_inst\_fac\_quarter\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_month_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_month\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_quarter_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_quarter\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_month_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_month\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_home_quarter_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, home ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_home\_quarter\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_month_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_month\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_quarter_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_quarter\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_month_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_month\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_level_visits_inst_fac_quarter_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: level event study, facility ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_level\_visits\_inst\_fac\_quarter\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_month_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_month\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_quarter_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_quarter\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_month_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_month\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_home_quarter_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, home ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_home\_quarter\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_month_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, all controls, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_month\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_quarter_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, all controls, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_quarter\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_month_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, no suburbs, monthly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_month\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_level_visits_inst_fac_quarter_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): level event study, facility ZIP, no suburbs, quarterly event time. File: \texttt{did\_es\_repeal\_sa\_level\_visits\_inst\_fac\_quarter\_nosub\_trim36.png}.}
+\end{figure}
+
+\clearpage
+\subsection{Run 2 (trimmed to $\pm$36 months): annual heat event studies}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_heat_visits_inst_home_year_trim36.png}
+  \caption{Run 2. Dallas ordinance: annual heat event study, home ZIP, all controls. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_dallas\_heat\_visits\_inst\_home\_year\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_heat_visits_inst_home_year_nosub_trim36.png}
+  \caption{Run 2. Dallas ordinance: annual heat event study, home ZIP, no suburbs. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_dallas\_heat\_visits\_inst\_home\_year\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_heat_visits_inst_fac_year_trim36.png}
+  \caption{Run 2. Dallas ordinance: annual heat event study, facility ZIP, all controls. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_dallas\_heat\_visits\_inst\_fac\_year\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_dallas_heat_visits_inst_fac_year_nosub_trim36.png}
+  \caption{Run 2. Dallas ordinance: annual heat event study, facility ZIP, no suburbs. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_dallas\_heat\_visits\_inst\_fac\_year\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_heat_visits_inst_home_year_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: annual heat event study, home ZIP, all controls. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_heat\_visits\_inst\_home\_year\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_heat_visits_inst_home_year_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: annual heat event study, home ZIP, no suburbs. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_heat\_visits\_inst\_home\_year\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_heat_visits_inst_fac_year_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: annual heat event study, facility ZIP, all controls. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_heat\_visits\_inst\_fac\_year\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_heat_visits_inst_fac_year_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, Dallas and Austin: annual heat event study, facility ZIP, no suburbs. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_heat\_visits\_inst\_fac\_year\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_heat_visits_inst_home_year_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): annual heat event study, home ZIP, all controls. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_sa\_heat\_visits\_inst\_home\_year\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_heat_visits_inst_home_year_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): annual heat event study, home ZIP, no suburbs. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_sa\_heat\_visits\_inst\_home\_year\_nosub\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_heat_visits_inst_fac_year_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): annual heat event study, facility ZIP, all controls. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_sa\_heat\_visits\_inst\_fac\_year\_trim36.png}.}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{did_es_repeal_sa_heat_visits_inst_fac_year_nosub_trim36.png}
+  \caption{Run 2. HB 2127 repeal, San Antonio (falsification group): annual heat event study, facility ZIP, no suburbs. The first panel is $\theta_k$; the other four are $\pi_{b,k}$ for $b$ = 80--90, 90--95, 95--100 and 100+ F. File: \texttt{did\_es\_repeal\_sa\_heat\_visits\_inst\_fac\_year\_nosub\_trim36.png}.}
+\end{figure}
+
+\end{document}
